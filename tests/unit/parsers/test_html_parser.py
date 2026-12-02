@@ -936,3 +936,31 @@ class TestNetworkOptionsForwarding:
         assert limiter.max_concurrent == 3
         # Same limiter instance reused across downloads
         assert calls[1]["rate_limiter"] is limiter
+
+
+@pytest.mark.unit
+class TestListDirectlyInList:
+    """A list put directly in a list, as Word and Outlook write sub-bullets, is kept."""
+
+    @pytest.mark.parametrize(
+        ("html", "expected"),
+        [
+            ("<ol><li>one</li><ul><li>answer</li></ul><li>two</li></ol>", "1. one\n   - answer\n2. two"),
+            ("<ol><li>one</li><ol><ul><li>answer</li></ul></ol></ol>", None),
+            ("<ul><ul><li>answer</li></ul></ul>", None),
+            ("<ul><li>one</li><p>answer</p></ul>", None),
+        ],
+    )
+    def test_content_kept(self, html: str, expected: str | None) -> None:
+        from all2md import to_markdown
+
+        markdown = to_markdown(html.encode(), source_format="html")
+        assert "answer" in markdown
+        if expected is not None:
+            assert markdown.strip() == expected
+
+    def test_comment_and_whitespace_in_list_add_nothing(self) -> None:
+        from all2md import to_markdown
+
+        html = b"<ul>\n<!-- note -->\n<li>one</li>\n<!-- note -->\n<li>two</li>\n</ul>"
+        assert to_markdown(html, source_format="html").split() == ["*", "one", "*", "two"]

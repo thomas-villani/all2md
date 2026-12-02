@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import stat
+from collections.abc import Iterable
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import urljoin, urlparse
@@ -84,6 +85,12 @@ from all2md.utils.security import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# Elements whose own whitespace is never content.
+_WHITESPACE_ONLY_CONTAINERS = frozenset(
+    ("html", "head", "ul", "ol", "dl", "table", "thead", "tbody", "tfoot", "tr", "colgroup", "select", "[document]")
+)
 
 
 class HtmlToAstConverter(BaseParser):
@@ -908,7 +915,7 @@ class HtmlToAstConverter(BaseParser):
                 text = re.sub(r"\s+", " ", text)
             if text.strip():
                 return Text(content=text)
-            return None
+            return Text(content=" ") if text and self._separates_inline(node) else None
 
         # Handle nodes without name attribute
         if not hasattr(node, "name"):
@@ -995,6 +1002,41 @@ class HtmlToAstConverter(BaseParser):
 
         """
         return self._is_block_element(node) or self._contains_block_element(node)
+
+    def _separates_inline(self, node: Any) -> bool:
+        """Check whether whitespace-only content stands between two inline neighbors.
+
+        The space in ``<b>a</b> <i>b</i>`` separates two words; whitespace
+        beside a block, a line break or the edge of its parent is only source
+        formatting. Whitespace alone in a ``<span>`` or ``<font>`` is judged by
+        what surrounds that element.
+
+        """
+        from bs4.element import NavigableString, PreformattedString
+
+        parent = node.parent
+        if parent is None or parent.name in _WHITESPACE_ONLY_CONTAINERS:
+            return False
+        neighbors = []
+        for siblings in (node.previous_siblings, node.next_siblings):
+            neighbors.append(next((s for s in siblings if not isinstance(s, PreformattedString)), None))
+        before, after = neighbors
+        if before is None and after is None and parent.name in ("span", "font"):
+            return self._separates_inline(parent)
+        if before is None or after is None:
+            return False
+        if any(getattr(s, "name", None) == "br" or self._carries_block_content(s) for s in neighbors):
+            return False
+        # One space is enough where the text before already ends in one. Blank
+        # text at the end inside an element before was dropped, so look past it.
+        if not before.get_text().strip():
+            return not before.get_text()
+        last = (
+            str(before)
+            if isinstance(before, NavigableString)
+            else next(s for s in reversed(list(before.strings)) if s.strip())
+        )
+        return not last[-1:].isspace()
 
     def _has_block_children(self, node: Any) -> bool:
         """Check if node has any block-level children.
@@ -1158,13 +1200,25 @@ class HtmlToAstConverter(BaseParser):
             List node with items
 
         """
+        from bs4.element import Comment
+
         ordered = node.name == "ol"
         items: list[ListItem] = []
 
-        for li in node.find_all("li", recursive=False):
-            item = self._process_list_item_to_ast(li)
-            if item:
-                items.append(item)
+        for child in node.children:
+            if getattr(child, "name", None) == "li":
+                items.append(self._process_list_item_to_ast(child))
+                continue
+            # Word and Outlook put a nested list directly in its parent list
+            # rather than in an <li>; browsers show it under the item before.
+            # Anything else found there is kept the same way, not dropped.
+            stray = [] if isinstance(child, Comment) else self._process_list_children([child])
+            if not stray:
+                continue
+            if items:
+                items[-1].children.extend(stray)
+            else:
+                items.append(ListItem(children=stray))
 
         # Preserve the ordered-list start value (<ol start="N">). Without this
         # the numbering was silently reset to 1 on every HTML -> AST conversion.
@@ -1193,6 +1247,22 @@ class HtmlToAstConverter(BaseParser):
             List item node
 
         """
+        return ListItem(children=self._process_list_children(node.children))
+
+    def _process_list_children(self, nodes: Iterable[Any]) -> list[Node]:
+        """Convert the children of a list item to block nodes.
+
+        Parameters
+        ----------
+        nodes : Iterable[Any]
+            Child elements and strings
+
+        Returns
+        -------
+        list[Node]
+            Block nodes, with inline runs wrapped in paragraphs
+
+        """
         # Separate inline content (wrapped in a synthesized Paragraph) from block children,
         # which are adopted directly. A block child includes a nested list but also a loose
         # item's own <p>, <blockquote>, <table>, etc. Wrapping such a block in a Paragraph
@@ -1201,7 +1271,7 @@ class HtmlToAstConverter(BaseParser):
         children: list[Node] = []
         inline_content: list[Node] = []
 
-        for child in node.children:
+        for child in nodes:
             if self._carries_block_content(child):
                 # Flush accumulated inline content as a paragraph before the block child.
                 if inline_content:
@@ -1226,7 +1296,7 @@ class HtmlToAstConverter(BaseParser):
         if inline_content:
             children.append(Paragraph(content=inline_content))
 
-        return ListItem(children=children)
+        return children
 
     def _process_code_block_to_ast(self, node: Any) -> CodeBlock:
         """Process pre element to CodeBlock node.
