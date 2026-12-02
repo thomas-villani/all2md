@@ -14,6 +14,8 @@ class TestSpaceBetweenInlineElements:
         [
             ("<p><b>a</b> <i>b</i></p>", "**a** *b*"),
             ("<p><span>AL</span> <span>35203</span></p>", "AL 35203"),
+            ("<p><span><b>AL</b> </span> <span>35203</span></p>", "**AL** 35203"),
+            ("<p><span>AL </span> <span>35203</span></p>", "AL 35203"),
             ("<p><span>AL</span><span> </span><span>35203</span></p>", "AL 35203"),
             ("<div><span>AL</span> <span> </span> <span>3</span></div>", "AL 3"),
             ("<p><b>a</b>\n<!-- note --> <i>b</i></p>", "**a** *b*"),
