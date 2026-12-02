@@ -1505,7 +1505,7 @@ wheels = [
 
 [[package]]
 name = "extract-msg"
-version = "0.58.2"
+version = "0.58.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -1516,9 +1516,9 @@ dependencies = [
     { name = "rtfde" },
     { name = "tzlocal" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/12/49/a19215988ef2ded6518c75717dc73aa0a773c2efcc5b367c00b2f10ca5a4/extract_msg-0.58.2.tar.gz", hash = "sha256:83bc225a0942d80fd97a445c0724e6472b3d821b59df1a5634421bbd19e265fa", size = 355002, upload-time = "2026-11-05T23:47:51.983Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/d0/4f5afd5f2ce9ca7cd9f5d01ff5a1c41b9e61062037d809665872841b445d/extract_msg-0.58.3.tar.gz", hash = "sha256:2033871f1e6d475d82e7b726d3ec15c92bccff46094015d60f4d4dbfeadeb44b", size = 355552, upload-time = "2026-11-23T06:00:55.861Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5d/f2/d0a4a605aa9b03ce44c4b216e99413fac72f4beb835bb58dc255817057aa/extract_msg-0.58.2-py3-none-any.whl", hash = "sha256:6211f7ebe146855a6d69aef60f14c197b583ffef00b9dc190e35644b2ea1ebd7", size = 360413, upload-time = "2026-11-05T23:47:50.567Z" },
+    { url = "https://files.pythonhosted.org/packages/95/fb/f8f5d04fc9cb244b406c71e096c7fc96494840961e50d26e5e02ff0f622e/extract_msg-0.58.3-py3-none-any.whl", hash = "sha256:3a261d23bd6e0bb294ef4a519646ffc35cf520498e38eccf2b99bb7855b38814", size = 343762, upload-time = "2026-11-23T06:00:54.432Z" },
 ]
 
 [[package]]
