@@ -1011,7 +1011,7 @@ class HtmlToAstConverter(BaseParser):
         what surrounds that element.
 
         """
-        from bs4.element import PreformattedString
+        from bs4.element import NavigableString, PreformattedString
 
         parent = node.parent
         if parent is None or parent.name in _WHITESPACE_ONLY_CONTAINERS:
@@ -1026,8 +1026,16 @@ class HtmlToAstConverter(BaseParser):
             return False
         if any(getattr(s, "name", None) == "br" or self._carries_block_content(s) for s in neighbors):
             return False
-        # One space is enough where the text before already ends in one.
-        return not before.get_text()[-1:].isspace()
+        # One space is enough where the text before already ends in one. Blank
+        # text at the end inside an element before was dropped, so look past it.
+        if not before.get_text().strip():
+            return not before.get_text()
+        last = (
+            str(before)
+            if isinstance(before, NavigableString)
+            else next(s for s in reversed(list(before.strings)) if s.strip())
+        )
+        return not last[-1:].isspace()
 
     def _has_block_children(self, node: Any) -> bool:
         """Check if node has any block-level children.
