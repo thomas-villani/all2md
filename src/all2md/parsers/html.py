@@ -86,6 +86,12 @@ from all2md.utils.security import (
 logger = logging.getLogger(__name__)
 
 
+# Elements whose own whitespace is never content.
+_WHITESPACE_ONLY_CONTAINERS = frozenset(
+    ("html", "head", "ul", "ol", "dl", "table", "thead", "tbody", "tfoot", "tr", "colgroup", "select", "[document]")
+)
+
+
 class HtmlToAstConverter(BaseParser):
     """Convert HTML to AST representation.
 
@@ -908,7 +914,7 @@ class HtmlToAstConverter(BaseParser):
                 text = re.sub(r"\s+", " ", text)
             if text.strip():
                 return Text(content=text)
-            return None
+            return Text(content=" ") if text and self._separates_inline(node) else None
 
         # Handle nodes without name attribute
         if not hasattr(node, "name"):
@@ -995,6 +1001,33 @@ class HtmlToAstConverter(BaseParser):
 
         """
         return self._is_block_element(node) or self._contains_block_element(node)
+
+    def _separates_inline(self, node: Any) -> bool:
+        """Check whether whitespace-only content stands between two inline neighbors.
+
+        The space in ``<b>a</b> <i>b</i>`` separates two words; whitespace
+        beside a block, a line break or the edge of its parent is only source
+        formatting. Whitespace alone in a ``<span>`` or ``<font>`` is judged by
+        what surrounds that element.
+
+        """
+        from bs4.element import PreformattedString
+
+        parent = node.parent
+        if parent is None or parent.name in _WHITESPACE_ONLY_CONTAINERS:
+            return False
+        neighbors = []
+        for siblings in (node.previous_siblings, node.next_siblings):
+            neighbors.append(next((s for s in siblings if not isinstance(s, PreformattedString)), None))
+        before, after = neighbors
+        if before is None and after is None and parent.name in ("span", "font"):
+            return self._separates_inline(parent)
+        if before is None or after is None:
+            return False
+        if any(getattr(s, "name", None) == "br" or self._carries_block_content(s) for s in neighbors):
+            return False
+        # One space is enough where the text before already ends in one.
+        return not before.get_text()[-1:].isspace()
 
     def _has_block_children(self, node: Any) -> bool:
         """Check if node has any block-level children.
