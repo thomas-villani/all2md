@@ -32,6 +32,7 @@ from all2md.parsers.base import BaseParser
 from all2md.parsers.eml import (
     build_attachment_nodes,
     clean_message,
+    collapse_boilerplate,
     convert_eml_html_to_markdown,
     format_eml_date,
     parse_email_body,
@@ -361,6 +362,7 @@ class OutlookToAstConverter(BaseParser):
         super().__init__(options, progress_callback)
         self.options: OutlookOptions = options
         self._attachment_footnotes: dict[str, str] = {}  # label -> content for footnote definitions
+        self._boilerplate_seen: set[str] = set()  # paragraphs shown, for collapse_boilerplate
 
     @requires_dependencies("outlook", DEPS_OUTLOOK)
     def parse(self, input_data: str | Path | IO[bytes] | bytes) -> Document:
@@ -766,6 +768,7 @@ class OutlookToAstConverter(BaseParser):
             AST document node
 
         """
+        self._boilerplate_seen = set()
         children: list[Node] = []
 
         if self.options.output_structure == "hierarchical" and any("folder" in m for m in messages):
@@ -847,7 +850,8 @@ class OutlookToAstConverter(BaseParser):
         # get re-parsed into rich nodes; plain text stays plain (and escaped).
         content = msg.get("content", "")
         if content.strip():
-            children.extend(parse_email_body(content, is_markdown=msg.get("content_is_markdown", False)))
+            body = parse_email_body(content, is_markdown=msg.get("content_is_markdown", False))
+            children.extend(collapse_boilerplate(body, self._boilerplate_seen, self.options))
 
         # Attachments are real AST nodes, not Markdown spliced into the body.
         children.extend(msg.get("attachment_nodes") or [])
