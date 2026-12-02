@@ -104,15 +104,142 @@ def _parse_date_safely(date_str: str | None) -> datetime.datetime | None:
     if not date_str:
         return None
 
-    try:
-        parsed = parsedate_to_datetime(date_str)
-        # Ensure timezone awareness - convert to UTC if no timezone
-        if parsed.tzinfo is None:
-            return parsed.replace(tzinfo=datetime.UTC)
-        else:
-            return parsed.astimezone(datetime.UTC)
-    except (ValueError, TypeError):
+    parsed: datetime.datetime | None = None
+    # parsedate_to_datetime reads RFC 2822 dates but silently drops an AM/PM
+    # marker ("1:00 PM" -> 01:00), so a 12-hour time goes to the loose parser.
+    if not _AMPM_RE.search(date_str):
+        try:
+            parsed = parsedate_to_datetime(date_str)
+        except (ValueError, TypeError, IndexError):
+            parsed = None
+    if parsed is None:
+        parsed = parse_loose_date(date_str)
+    if parsed is None:
         return None
+    # Ensure timezone awareness - convert to UTC if no timezone
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=datetime.UTC)
+    return parsed.astimezone(datetime.UTC)
+
+
+_AMPM_RE = re.compile(r"\d\s*[AaPp]\.?\s?[Mm]\b\.?")
+
+_MONTHS = {
+    name: index
+    for index, names in enumerate(
+        [
+            ("jan", "january"),
+            ("feb", "february"),
+            ("mar", "march"),
+            ("apr", "april"),
+            ("may",),
+            ("jun", "june"),
+            ("jul", "july"),
+            ("aug", "august"),
+            ("sep", "sept", "september"),
+            ("oct", "october"),
+            ("nov", "november"),
+            ("dec", "december"),
+        ],
+        start=1,
+    )
+    for name in names
+}
+
+_WEEKDAYS = {
+    "mon", "monday", "tue", "tues", "tuesday", "wed", "wednesday", "thu", "thur", "thurs",
+    "thursday", "fri", "friday", "sat", "saturday", "sun", "sunday",
+}  # fmt: skip
+
+# The dates mail clients write into quoted headers and "On <date>, <name> wrote:"
+# lines: "Monday, November 30, 2026 4:52 PM", "Mon, Nov 30, 2026 at 4:50 PM",
+# "Nov 23, 2026, at 18:18", "Sat, 21 Nov 2026 14:02:03 +0000", "2026-11-30 16:50".
+_LOOSE_DATE_RE = re.compile(
+    r"""^\s*
+    (?:(?P<wd>[A-Za-z]{3,9})\.?,?\s+)?
+    (?:
+        (?P<mon1>[A-Za-z]{3,9})\.?\s+(?P<day1>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<year1>\d{4})
+      | (?P<day2>\d{1,2})\.?\s+(?P<mon2>[A-Za-z]{3,9})\.?,?\s+(?P<year2>\d{4})
+      | (?P<year3>\d{4})-(?P<mon3>\d{1,2})-(?P<day3>\d{1,2})
+    )
+    (?:
+        ,?\s*(?:at\s+)?
+        (?P<hour>\d{1,2}):(?P<minute>\d{2})(?::(?P<second>\d{2}))?
+        (?:\s*(?P<ampm>[AaPp])\.?\s?[Mm]\b\.?)?
+        (?:\s*(?P<offset>[+-]\d{2}:?\d{2})|\s*(?P<utc>UTC|GMT|Z)\b|\s*[A-Z]{2,4}T\b)?
+        (?:\s*\([^)]*\))?
+    )?""",
+    re.VERBOSE,
+)
+
+
+def _match_loose_date(text: str) -> tuple[datetime.datetime, int] | None:
+    """Match a date at the start of ``text``; return it and where it ends."""
+    match = _LOOSE_DATE_RE.match(text)
+    if not match:
+        return None
+    weekday = match.group("wd")
+    if weekday and weekday.lower() not in _WEEKDAYS:
+        return None
+    try:
+        if match.group("year1"):
+            month = _MONTHS.get(match.group("mon1").lower())
+            day, year = int(match.group("day1")), int(match.group("year1"))
+        elif match.group("year2"):
+            month = _MONTHS.get(match.group("mon2").lower())
+            day, year = int(match.group("day2")), int(match.group("year2"))
+        else:
+            month = int(match.group("mon3"))
+            day, year = int(match.group("day3")), int(match.group("year3"))
+        if not month:
+            return None
+        hour = int(match.group("hour") or 0)
+        minute = int(match.group("minute") or 0)
+        second = int(match.group("second") or 0)
+        ampm = (match.group("ampm") or "").lower()
+        if ampm == "p" and hour < 12:
+            hour += 12
+        elif ampm == "a" and hour == 12:
+            hour = 0
+        tzinfo: datetime.tzinfo | None = None
+        if match.group("offset"):
+            raw = match.group("offset").replace(":", "")
+            sign = -1 if raw[0] == "-" else 1
+            tzinfo = datetime.timezone(sign * datetime.timedelta(hours=int(raw[1:3]), minutes=int(raw[3:5])))
+        elif match.group("utc"):
+            tzinfo = datetime.UTC
+        return datetime.datetime(year, month, day, hour, minute, second, tzinfo=tzinfo), match.end()
+    except ValueError:
+        return None
+
+
+def parse_loose_date(date_str: str | None) -> datetime.datetime | None:
+    """Parse a date as mail clients write it in quoted headers.
+
+    Reads the forms that appear in ``Sent:`` lines and ``On <date>, <name>
+    wrote:`` lines, which are not RFC 2822: full and short month names, an
+    optional weekday, an optional ``at``, and a 12- or 24-hour time.
+
+    Parameters
+    ----------
+    date_str : str | None
+        The date text. Links a client inserted into it (``<https://...>``)
+        are ignored.
+
+    Returns
+    -------
+    datetime.datetime | None
+        The date, timezone-aware only when the text gives an offset or UTC.
+        A quoted header's time is the quoting client's local time with no
+        zone, so it is returned naive rather than labeled UTC.
+
+    """
+    if not date_str:
+        return None
+    text = re.sub(r"<[^<>\s]+>", "", date_str)
+    text = re.sub(r"\s+", " ", text).strip()
+    result = _match_loose_date(text)
+    return result[0] if result else None
 
 
 def format_eml_date(dt: datetime.datetime | None, options: EmlOptions) -> str:
@@ -541,7 +668,7 @@ def _normalize_email_addresses(addresses: str, options: EmlOptions) -> str:
         normalized_addresses = []
 
         for name, email in parsed_addresses:
-            if name and email:
+            if name and email and name.strip().lower() != email.lower():
                 # Format as "Name <email@domain.com>"
                 normalized_addresses.append(f"{name} <{email}>")
             elif email:
@@ -554,109 +681,264 @@ def _normalize_email_addresses(addresses: str, options: EmlOptions) -> str:
 
 
 def split_chain(content: str, options: EmlOptions) -> list[dict[str, Any]]:
-    """Split email chain content into individual message components with enhanced detection.
+    """Split a reply chain into its messages, in document order.
 
-    Parses a concatenated email chain text and separates it into individual
-    message dictionaries by detecting email headers, reply separators, and
-    quoted content boundaries. Uses multiple patterns for robust detection.
+    A reply quotes the message before it below its own text, so a body reads
+    newest first: the sender's own text, then each quoted message, every one
+    introduced by a header block (``From:`` / ``Sent:`` / ``To:`` /
+    ``Subject:``, as Outlook writes it) or an attribution line (``On <date>,
+    <name> wrote:``, as Gmail and Apple Mail write it).
+
+    Both are recognized only at the start of a line, after any ``>`` quote
+    markers, and an attribution line may wrap over up to three lines. A
+    separator line just before a boundary (``-----Original Message-----``,
+    a row of underscores, ``---------- Forwarded message ---------``) is
+    dropped rather than left at the end of the previous message.
+
+    Gmail adds a hidden one-line preview of a message above its text, which
+    plain-text bodies keep. A line that just repeats the text after it is
+    dropped.
 
     Parameters
     ----------
     content : str
-        Raw email chain content containing multiple concatenated messages
-        with headers like "From:", "Date:", "To:", "Subject:".
+        Plain-text body of the outermost message.
     options : EmlOptions
-        Configuration options for chain splitting and content processing.
+        ``detect_reply_separators`` enables attribution lines (header blocks
+        are always recognized); ``clean_quotes`` strips ``>`` markers from the
+        returned content.
 
     Returns
     -------
     list[dict[str, Any]]
-        List of dictionaries, each representing an individual email with
-        extracted metadata including:
-        - 'from': sender information
-        - 'to': recipient information
-        - 'subject': email subject
-        - 'date': parsed datetime object in UTC
-        - 'content': message body content
-        - 'cc': carbon copy recipients (if present)
-
-    Notes
-    -----
-    - Uses enhanced regex patterns for better header detection
-    - Detects common reply separators like "On <date>, <name> wrote:"
-    - Handles both "Date:" and "Sent:" date formats
-    - Preserves content that doesn't match header patterns
-    - Converts dates to UTC timezone for consistency
-    - Returns single-item list if no chain splitting is detected
+        One dictionary per message, newest first. The first is always the
+        outermost message's own text and carries only ``content`` (its headers
+        are the email's). Each quoted message carries ``content`` and, when
+        its boundary gave them, ``from``, ``to``, ``cc``, ``subject``,
+        ``date`` (a datetime, naive when the text gives no zone) and
+        ``date_text`` (the date as written).
 
     """
-    # Enhanced email header pattern
-    email_matcher = re.compile(
-        r"(From: (?P<from>.*?)\n(?:(?:Sent|Date):\s*(?P<date>.*?)\n)?"
-        r"To: (?P<to>.*?)\n(?:Cc: (?P<cc>.*?)\n)?Subject: (?P<subject>.*?)\n)",
-        re.MULTILINE | re.DOTALL,
-    )
+    lines = content.split("\n")
+    unquoted = [_QUOTE_MARKERS_RE.sub("", line) for line in lines]
+    source = unquoted if options.clean_quotes else lines
 
-    # Common reply separator patterns
-    reply_patterns = [
-        # "On <date>, <name> wrote:"
-        re.compile(r"On .+?,? .+? wrote:", re.IGNORECASE),
-        # "<name> wrote on <date>:"
-        re.compile(r".+? wrote on .+?:", re.IGNORECASE),
-        # "--- Original Message ---" and variants
-        re.compile(r"---+\s*Original Message\s*---+", re.IGNORECASE),
-        re.compile(r"---+\s*Forwarded Message\s*---+", re.IGNORECASE),
-        # "From: <name> [mailto:email]"
-        re.compile(r"From: .+? \[mailto:.+?\]", re.IGNORECASE),
-    ]
+    # (cut, body_start, metadata): the previous message ends at ``cut``, this
+    # one's text starts at ``body_start``.
+    boundaries: list[tuple[int, int, dict[str, Any]]] = []
+    index = 0
+    while index < len(unquoted):
+        found = _match_header_block(unquoted, index)
+        if found is None and options.detect_reply_separators:
+            found = _match_attribution(unquoted, index)
+        if found is None:
+            index += 1
+            continue
+        end, metadata = found
+        cut = index
+        floor = boundaries[-1][1] if boundaries else 0
+        while cut > floor and (not unquoted[cut - 1].strip() or _SEPARATOR_LINE_RE.match(unquoted[cut - 1])):
+            cut -= 1
+        boundaries.append((cut, end, metadata))
+        index = end
 
-    split_points = []
+    # A line repeating the text that follows it is a Gmail preview; it sits
+    # first in a message's text.
+    starts = [0] + [body_start for _, body_start, _ in boundaries]
+    dropped: set[int] = set()
+    for start in starts:
+        first = next((i for i in range(start, len(unquoted)) if unquoted[i].strip()), None)
+        if first is None:
+            continue
+        snippet = _squash(unquoted[first])
+        if len(snippet) >= _PREVIEW_MIN_CHARS and _squash("\n".join(unquoted[first + 1 :])).startswith(snippet):
+            dropped.add(first)
 
-    # Find header-based split points
-    for match in re.finditer(email_matcher, content):
-        split_points.append(match.start())
+    def segment(start: int, stop: int) -> str:
+        return "\n".join(source[i] for i in range(start, stop) if i not in dropped).strip("\n")
 
-    # Find reply separator split points if enabled
-    if options.detect_reply_separators:
-        for pattern in reply_patterns:
-            for match in re.finditer(pattern, content):
-                split_points.append(match.start())
+    cuts = [cut for cut, _, _ in boundaries] + [len(lines)]
+    messages: list[dict[str, Any]] = [{"content": segment(0, cuts[0])}]
+    for position, (_, body_start, metadata) in enumerate(boundaries):
+        messages.append({**metadata, "content": segment(body_start, cuts[position + 1])})
+    return messages
 
-    # Remove duplicates and sort
-    split_points = sorted(set(split_points))
 
-    # Create content splits
-    splits = []
-    for i, pt in enumerate(split_points):
-        if i == 0 and pt != 0:
-            splits.append(content[0:pt])
-        if i + 1 < len(split_points):
-            next_pt = split_points[i + 1]
-            splits.append(content[pt:next_pt])
+_QUOTE_MARKERS_RE = re.compile(r"^(?:[ \t]*>)+[ \t]?")
+
+_HEADER_FIELD_RE = re.compile(
+    r"^\s*\*{0,2}(?P<name>From|Sent|Date|To|Cc|Bcc|Subject|Reply-To|Importance)\*{0,2}\s*:\*{0,2}[ \t]*(?P<value>.*)$",
+    re.IGNORECASE,
+)
+
+_SEPARATOR_LINE_RE = re.compile(
+    r"^\s*(?:_{10,}|-{2,}\s*(?:Original|Forwarded)\s+Message\s*-{2,}|Begin forwarded message:)\s*$",
+    re.IGNORECASE,
+)
+
+_ATTRIBUTION_RE = re.compile(r"^On\s+(?P<rest>.*\d.*?)\s+wrote\s*:\s*$", re.DOTALL)
+_WROTE_ON_RE = re.compile(r"^(?P<who>\S.*?)\s+wrote\s+on\s+(?P<date>.*\d.*?)\s*:\s*$", re.DOTALL)
+
+# Characters a preview line and the text it repeats may differ in.
+_SQUASH_RE = re.compile(r"[\s\u200b\u200c\u200d\u2060\ufeff>]+")
+_PREVIEW_MIN_CHARS = 30
+
+
+def _squash(text: str) -> str:
+    return _SQUASH_RE.sub("", text)
+
+
+def _match_header_block(lines: list[str], index: int) -> tuple[int, dict[str, Any]] | None:
+    """Match a quoted header block (``From:`` then ``Sent:``/``To:``/...) at ``index``."""
+    first = _HEADER_FIELD_RE.match(lines[index])
+    if not first or first.group("name").lower() != "from":
+        return None
+    fields: dict[str, str] = {"from": first.group("value").strip()}
+    last = "from"
+    end = index + 1
+    while end < len(lines):
+        line = lines[end]
+        field = _HEADER_FIELD_RE.match(line)
+        if field and field.group("name").lower() != "from":
+            last = field.group("name").lower()
+            fields[last] = field.group("value").strip()
+        elif line.strip() and line[:1] in " \t" and last in fields:
+            fields[last] = f"{fields[last]} {line.strip()}"  # folded continuation
         else:
-            splits.append(content[pt:])
+            break
+        end += 1
+    if len(fields) < 2 or not ({"sent", "date", "subject"} & fields.keys()):
+        return None
+    metadata: dict[str, Any] = {"from": _clean_sender(fields["from"])}
+    for key in ("to", "cc", "subject"):
+        if fields.get(key):
+            metadata[key] = fields[key]
+    date_text = fields.get("sent") or fields.get("date")
+    if date_text:
+        metadata["date_text"] = re.sub(r"\s+", " ", re.sub(r"<[^<>\s]+>", "", date_text)).strip()
+        metadata["date"] = parse_loose_date(date_text) or _parse_date_safely(date_text)
+    return end, metadata
 
-    if not splits:
-        splits = [content]
 
-    # Parse each split into message components
-    formatted_msgs = []
-    for part in splits:
-        part_match = email_matcher.match(part)
-        if part_match:
-            d = part_match.groupdict()
-            # Extract content after header
-            d["content"] = part[part_match.end() :]
-            # Parse date if present
-            if d.get("date"):
-                d["date"] = _parse_date_safely(d["date"])
-            # Clean None values
-            d = {k: v for k, v in d.items() if v is not None}
-            formatted_msgs.append(d)
-        elif part.strip():  # Only add non-empty parts without headers
-            formatted_msgs.append({"content": part})
+def _match_attribution(lines: list[str], index: int) -> tuple[int, dict[str, Any]] | None:
+    """Match ``On <date>, <name> wrote:`` (or ``<name> wrote on <date>:``), wrapped over up to three lines."""
+    head = lines[index].strip()
+    if not head.startswith("On "):
+        # "<name> wrote on <date>:" is read from one line only, so the end of
+        # an ordinary paragraph is never taken for a sender.
+        on_match = _WROTE_ON_RE.match(head)
+        if not on_match:
+            return None
+        metadata: dict[str, Any] = {"from": _clean_sender(on_match.group("who"))}
+        metadata["date_text"] = on_match.group("date").strip()
+        metadata["date"] = parse_loose_date(on_match.group("date"))
+        return index + 1, metadata
+    joined = ""
+    for offset in range(3):
+        if index + offset >= len(lines) or not lines[index + offset].strip():
+            return None
+        joined = f"{joined} {lines[index + offset].strip()}".strip()
+        on_match = _ATTRIBUTION_RE.match(joined)
+        if on_match:
+            return index + offset + 1, _parse_attribution(on_match.group("rest"))
+        if len(joined) > 300:
+            return None
+    return None
 
-    return formatted_msgs
+
+def _parse_attribution(rest: str) -> dict[str, Any]:
+    """Split ``<date>, <name>`` from an attribution line into sender and date."""
+    rest = re.sub(r"\s+", " ", rest).strip()
+    matched = _match_loose_date(rest)
+    if matched is None:
+        # No date we can read: a trailing "Name <address>" is still the sender.
+        sender = re.search(r"(?:^|,\s*)([^,]*<[^<>\s]+@[^<>\s]+>)\s*$", rest)
+        if sender:
+            return {"from": _clean_sender(sender.group(1)), "date_text": rest[: sender.start()].strip(" ,")}
+        return {"date_text": rest}
+    date, end = matched
+    return {
+        "from": _clean_sender(rest[end:].lstrip(" ,;")),
+        "date": date,
+        "date_text": rest[:end].strip(" ,"),
+    }
+
+
+def _clean_sender(sender: str) -> str:
+    """Normalize a quoted sender: ``Name [mailto:a@b]`` becomes ``Name <a@b>``; quotes go."""
+    sender = re.sub(r"\[mailto:([^\]]+)\]", r"<\1>", sender)
+    sender = re.sub(r"\s+", " ", sender).strip()
+    return re.sub(r'^"([^"]*)"\s*(?=<)', r"\1 ", sender)
+
+
+def sender_display_name(sender: str) -> str:
+    """Return the display name of ``Name <address>``, or the address when there is none."""
+    match = re.match(r'^\s*"?(?P<name>[^"<]*?)"?\s*<(?P<address>[^<>]+)>\s*$', sender or "")
+    if match:
+        return match.group("name").strip() or match.group("address").strip()
+    return (sender or "").strip()
+
+
+_REPLY_PREFIX_RE = re.compile(r"^\s*(?:(?:re|fw|fwd|aw|wg|sv|vs|tr)\s*(?:\[\d+\])?\s*:\s*)+", re.IGNORECASE)
+
+
+_REPLY_ONLY_PREFIX_RE = re.compile(r"^\s*(?:(?:re|aw|sv|vs)\s*(?:\[\d+\])?\s*:\s*)+", re.IGNORECASE)
+
+
+def thread_subject(subject: str, *, keep_forward: bool = False) -> str:
+    """Strip reply and forward prefixes (``RE: FW: Re:``) from a subject.
+
+    With ``keep_forward``, only the leading reply prefixes go, so a forwarded
+    thread still reads ``Fwd: ...``.
+    """
+    pattern = _REPLY_ONLY_PREFIX_RE if keep_forward else _REPLY_PREFIX_RE
+    return pattern.sub("", subject or "").strip()
+
+
+# Links a mail client added when it wrote a plain-text body: Outlook prints a
+# link as ``text<url>``, so an address reads ``a@b<mailto:a@b>``; Gmail links
+# street addresses and dates to Maps and routes links through google.com/url.
+_GMAIL_MAPS_LINK_RE = re.compile(r"<https?://(?:www\.)?google\.[a-z.]+/maps/[^<>\s]*>")
+_GOOGLE_REDIRECT_RE = re.compile(r"<https?://(?:www\.)?google\.[a-z.]+/url\?(?:[^<>\s]*?&)?q=([^&<>\s]+)[^<>\s]*>")
+_TEL_LINK_RE = re.compile(r"<tel:[^<>\s]*>")
+_TEXT_THEN_LINK_RE = re.compile(r"(?P<text>[^\s<>;,(\[]+)<(?P<url>(?:mailto:|https?://)[^<>\s]+)>")
+
+
+def _link_key(text: str) -> str:
+    text = re.sub(r"^(?:mailto:|https?://)", "", text.strip().lower())
+    text = text.removeprefix("www.")
+    return text.rstrip("/")
+
+
+def _drop_self_link(match: re.Match[str]) -> str:
+    text = match.group("text")
+    return text if _link_key(text) == _link_key(match.group("url")) else match.group(0)
+
+
+def clean_plain_text_links(content: str) -> str:
+    """Remove the links a mail client added to a plain-text body.
+
+    Drops Gmail's Maps links on street addresses and dates, ``<tel:...>``
+    after phone numbers, and a link whose target only repeats its text
+    (``a@b<mailto:a@b>``, ``example.com<http://example.com>``). Gmail's
+    ``google.com/url?q=`` redirects are unwrapped first. A link with other
+    text (``click here<https://...>``) is kept.
+
+    Parameters
+    ----------
+    content : str
+        Plain-text body.
+
+    Returns
+    -------
+    str
+        The body without those links.
+
+    """
+    content = _GMAIL_MAPS_LINK_RE.sub("", content)
+    content = _GOOGLE_REDIRECT_RE.sub(lambda m: f"<{unquote(m.group(1))}>", content)
+    content = _TEL_LINK_RE.sub("", content)
+    return _TEXT_THEN_LINK_RE.sub(_drop_self_link, content)
 
 
 def _attachment_result_to_node(result: dict[str, Any], filename: str, is_image: bool) -> Node | None:
@@ -1033,6 +1315,80 @@ def _clean_quoted_content(content: str) -> str:
     return "\n".join(cleaned_lines)
 
 
+def format_email_thread(
+    messages: list[dict[str, Any]], options: EmlOptions, *, subject: str | None = None
+) -> list[Node]:
+    """Lay out an email thread as AST nodes: the subject once, then each message.
+
+    The subject is an H1 (``subject_as_h1``), with reply prefixes (``RE:``)
+    removed when there is more than one message; ``Fwd:`` stays. Each message gets an H2
+    naming its sender and date, a paragraph of ``From:``/``To:``/``Cc:``
+    lines (with ``Subject:`` when it differs from the thread's), its body and
+    a thematic break.
+
+    Parameters
+    ----------
+    messages : list[dict[str, Any]]
+        Messages in display order, as dictionaries with ``from``, ``to``,
+        ``cc``, ``subject``, ``date`` (a datetime) or ``date_text`` (a date
+        that could not be read), ``content``, ``content_is_markdown`` and
+        ``attachment_nodes``.
+    options : EmlOptions
+        Formatting options (``subject_as_h1``, ``include_headers``, date
+        format).
+    subject : str | None, optional
+        The thread's subject. Defaults to the first message that has one.
+
+    Returns
+    -------
+    list[Node]
+        The document's children.
+
+    """
+    children: list[Node] = []
+    if subject is None:
+        subject = next((m["subject"] for m in messages if m.get("subject")), "")
+    shown_subject = thread_subject(subject, keep_forward=True) if len(messages) > 1 else (subject or "").strip()
+    if options.subject_as_h1 and shown_subject:
+        children.append(Heading(level=1, content=[Text(content=shown_subject)]))
+
+    for item in messages:
+        if options.include_headers:
+            sender = sender_display_name(item.get("from", ""))
+            date = item.get("date")
+            date_text = format_eml_date(date, options) if date is not None else item.get("date_text", "")
+            heading = " \u2014 ".join(part for part in (sender, date_text) if part)
+            if heading:
+                children.append(Heading(level=2, content=[Text(content=heading)]))
+
+            header_lines = []
+            if item.get("from"):
+                header_lines.append(f"From: {item['from']}")
+            if item.get("to"):
+                header_lines.append(f"To: {item['to']}")
+            if item.get("cc"):
+                header_lines.append(f"cc: {item['cc']}")
+            message_subject = item.get("subject")
+            if message_subject and (
+                not options.subject_as_h1 or thread_subject(message_subject) != thread_subject(shown_subject)
+            ):
+                header_lines.append(f"Subject: {message_subject}")
+            if header_lines:
+                children.append(Paragraph(content=[Text(content="\n".join(header_lines))]))
+
+        # Bodies converted from HTML/RTF are already Markdown and get re-parsed
+        # into rich nodes; plain text stays plain (and escaped).
+        content = item.get("content", "")
+        if content.strip():
+            children.extend(parse_email_body(content, is_markdown=item.get("content_is_markdown", False)))
+
+        # Attachments are real AST nodes, not Markdown spliced into the body.
+        children.extend(item.get("attachment_nodes") or [])
+        children.append(ThematicBreak())
+
+    return children
+
+
 class EmlToAstConverter(BaseParser):
     """Convert email messages to AST representation.
 
@@ -1128,45 +1484,38 @@ class EmlToAstConverter(BaseParser):
                 if attachment_nodes:
                     message["attachment_nodes"] = attachment_nodes
 
-            messages = []
+            # Plain-text bodies carry the links the sending client wrote out
+            # (``a@b<mailto:a@b>``, Gmail's Maps links); they go before the
+            # split so quoted headers read cleanly.
+            if message["content"] and not message.get("content_is_markdown"):
+                message["content"] = clean_plain_text_links(message["content"])
 
-            # Enhanced chain splitting with reply detection (only if preserve_thread_structure is enabled)
+            messages: list[dict[str, Any]] = [message]
             if self.options.preserve_thread_structure and message["content"]:
-                # Clean unicode characters that cause issues
-                cleaned_content = message["content"].replace("\u200b", "").replace("\u202f", " ")
-                split_messages = split_chain(cleaned_content, self.options)
+                cleaned_content = message["content"].replace("\u200b", "").replace("\ufeff", "").replace("\u202f", " ")
+                parts = split_chain(cleaned_content, self.options)
+                # The first part is this email's own text; the rest are the
+                # messages it quotes, newest first.
+                message["content"] = parts[0]["content"]
+                for part in parts[1:]:
+                    part["content_is_markdown"] = message.get("content_is_markdown", False)
+                messages.extend(parts[1:])
 
-                if len(split_messages) > 1:
-                    # Update the first message with the original metadata
-                    for key in message:
-                        if key != "content" and key not in split_messages[0]:
-                            split_messages[0][key] = message[key]
-                    # All split fragments share the original body's format.
-                    for split_message in split_messages:
-                        split_message.setdefault("content_is_markdown", message.get("content_is_markdown", False))
-                    messages = split_messages
-                else:
-                    messages = [message]
-            else:
-                # No thread splitting - treat as single message
-                messages = [message]
-
-            # Clean message content
             for msg in messages:
                 if "content" in msg:
                     msg["content"] = clean_message(msg["content"], self.options)
 
-            # Sort messages chronologically based on sort_order option
-            messages.sort(
-                key=lambda m: m.get("date") or datetime.datetime.min.replace(tzinfo=datetime.UTC),
-                reverse=(self.options.sort_order == "desc"),
-            )
+            # Order by place in the chain, not by date: a quoted message's
+            # date may be missing, unreadable or in its sender's local time,
+            # while a reply always sits above the message it quotes.
+            if self.options.sort_order != "desc":
+                messages.reverse()
 
             # Extract metadata from original message
             metadata = self.extract_metadata(eml_msg)
 
             # Convert to AST
-            doc = self.format_email_chain_as_ast(messages)
+            doc = self.format_email_chain_as_ast(messages, subject=message.get("subject") or None)
             doc.metadata = metadata.to_dict()
             return doc
 
@@ -1177,13 +1526,17 @@ class EmlToAstConverter(BaseParser):
                 f"Failed to process email content: {str(e)}", parsing_stage="content_processing", original_error=e
             ) from e
 
-    def format_email_chain_as_ast(self, eml_chain: list[dict[str, Any]]) -> Document:
+    def format_email_chain_as_ast(self, eml_chain: list[dict[str, Any]], subject: str | None = None) -> Document:
         """Convert email chain to AST Document.
 
         Parameters
         ----------
         eml_chain : list[dict[str, Any]]
-            List of email dictionaries with 'from', 'to', 'subject', 'date', 'content'
+            Messages in display order, as dictionaries with 'from', 'to',
+            'cc', 'subject', 'date' (or 'date_text') and 'content'.
+        subject : str | None, optional
+            The email's subject, shown once as the H1. Defaults to the first
+            message's.
 
         Returns
         -------
@@ -1191,50 +1544,7 @@ class EmlToAstConverter(BaseParser):
             AST document node
 
         """
-        children: list[Node] = []
-
-        for item in eml_chain:
-            # Add subject as H1 heading if requested
-            if self.options.subject_as_h1 and "subject" in item and item["subject"]:
-                children.append(Heading(level=1, content=[Text(content=item["subject"])]))
-
-            # Add email headers as paragraphs if requested
-            if self.options.include_headers:
-                header_lines = []
-                if "from" in item:
-                    header_lines.append(f"From: {item['from']}")
-                if "to" in item:
-                    header_lines.append(f"To: {item['to']}")
-
-                if item.get("cc"):
-                    header_lines.append(f"cc: {item['cc']}")
-
-                if "date" in item and item["date"] is not None:
-                    formatted_date = self._format_date(item["date"])
-                    if formatted_date:
-                        header_lines.append(f"Date: {formatted_date}")
-
-                # Only include subject in headers if not already shown as H1
-                if not self.options.subject_as_h1 and "subject" in item:
-                    header_lines.append(f"Subject: {item['subject']}")
-
-                # Create a single paragraph with all headers (only if we have any)
-                if header_lines:
-                    header_text = "\n".join(header_lines)
-                    children.append(Paragraph(content=[Text(content=header_text)]))
-
-            # Add content. Bodies converted from HTML/RTF are already Markdown and
-            # get re-parsed into rich nodes; plain text stays plain (and escaped).
-            content = item.get("content", "")
-            if content.strip():
-                content_nodes = self._parse_email_content(content, is_markdown=item.get("content_is_markdown", False))
-                children.extend(content_nodes)
-
-            # Attachments are real AST nodes, not Markdown spliced into the body.
-            children.extend(item.get("attachment_nodes") or [])
-
-            # Add separator
-            children.append(ThematicBreak())
+        children = format_email_thread(eml_chain, self.options, subject=subject)
 
         # Append attachment footnote definitions if any were collected
         if self.options.attachments_footnotes_section:

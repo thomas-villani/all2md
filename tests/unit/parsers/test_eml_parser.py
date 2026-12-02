@@ -23,6 +23,16 @@ from all2md.options import EmlOptions
 from all2md.parsers.eml import EmlToAstConverter
 
 
+def _sender_headings(doc) -> list[str]:
+    """Text of the per-message H2 headings, leaving out the attachments section's."""
+    texts = [
+        "".join(t.content for t in node.content if isinstance(t, Text))
+        for node in doc.children
+        if isinstance(node, Heading) and node.level == 2
+    ]
+    return [text for text in texts if text != "Attachments"]
+
+
 def _create_test_email(**kwargs):
     """Create a test email dictionary.
 
@@ -165,21 +175,8 @@ class TestDateFormatting:
         converter = EmlToAstConverter(options)
         doc = converter.format_email_chain_as_ast([email])
 
-        # Find headers paragraph and check date format
-        date_found = False
-        for child in doc.children:
-            if isinstance(child, Paragraph):
-                for content_item in child.content:
-                    if isinstance(content_item, Text):
-                        if "Date:" in content_item.content:
-                            # Should contain ISO8601 format
-                            assert "2025-03-15" in content_item.content
-                            date_found = True
-                            break
-                if date_found:
-                    break
-
-        assert date_found, "Date header not found"
+        # The date is in the message's sender heading (H2)
+        assert _sender_headings(doc) == ["sender@example.com \u2014 2025-03-15T10:30:00+00:00"]
 
     def test_date_format_strftime(self) -> None:
         """Test date formatting in strftime mode with custom pattern."""
@@ -189,19 +186,7 @@ class TestDateFormatting:
         converter = EmlToAstConverter(options)
         doc = converter.format_email_chain_as_ast([email])
 
-        # Find date in headers
-        date_found = False
-        for child in doc.children:
-            if isinstance(child, Paragraph):
-                for content_item in child.content:
-                    if isinstance(content_item, Text):
-                        if "Date:" in content_item.content and "2025-03-15" in content_item.content:
-                            date_found = True
-                            break
-                if date_found:
-                    break
-
-        assert date_found, "Formatted date not found"
+        assert _sender_headings(doc) == ["sender@example.com \u2014 2025-03-15"]
 
     def test_date_none_handled(self) -> None:
         """Test that None date is handled gracefully."""
@@ -230,9 +215,10 @@ class TestEmailChains:
         converter = EmlToAstConverter(options)
         doc = converter.format_email_chain_as_ast(emails)
 
-        # Should have multiple headings (one per email)
-        headings = [child for child in doc.children if isinstance(child, Heading)]
-        assert len(headings) == 3
+        # The first subject is the H1; each email gets its own sender H2
+        h1 = [child for child in doc.children if isinstance(child, Heading) and child.level == 1]
+        assert len(h1) == 1
+        assert len(_sender_headings(doc)) == 3
 
         # Should have thematic breaks between emails
         breaks = [child for child in doc.children if isinstance(child, ThematicBreak)]
@@ -525,7 +511,9 @@ class TestAttachmentSectionIsAst:
         doc = EmlToAstConverter(EmlOptions(attachment_mode="base64")).parse(BytesIO(_plain_email_with_png_attachment()))
 
         headings = [n for n in doc.children if isinstance(n, Heading) and n.level == 2]
-        assert [t.content for h in headings for t in h.content if isinstance(t, Text)] == ["Attachments"]
+        texts = [t.content for h in headings for t in h.content if isinstance(t, Text)]
+        assert texts[-1] == "Attachments"
+        assert texts.count("Attachments") == 1
 
         images = [
             inline

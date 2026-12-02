@@ -149,9 +149,8 @@ class EmlOptions(BaseParserOptions, AttachmentOptionsMixin):
     sort_order: EmailSortOrder = field(
         default=DEFAULT_EMAIL_SORT_ORDER,
         metadata={
-            "help": "Email chain sort order: 'asc' (oldest first) or 'desc' (newest first)",
+            "help": "Thread order: 'asc' (oldest message first) or 'desc' (newest first)",
             "choices": ["asc", "desc"],
-            "importance": "advanced",
         },
     )
     subject_as_h1: bool = field(
