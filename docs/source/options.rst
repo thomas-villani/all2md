@@ -2543,13 +2543,12 @@ to prevent SSRF attacks.
 
 **sort_order**
 
-   Email chain sort order: 'asc' (oldest first) or 'desc' (newest first)
+   Thread order: 'asc' (oldest message first) or 'desc' (newest first)
 
    :Type: ``Literal['asc', 'desc']``
    :CLI flag: ``--eml-sort-order``
    :Default: ``'asc'``
    :Choices: ``asc``, ``desc``
-   :Importance: advanced
 
 **subject_as_h1**
 
@@ -6026,13 +6025,12 @@ to prevent SSRF attacks.
 
 **sort_order**
 
-   Email chain sort order: 'asc' (oldest first) or 'desc' (newest first)
+   Thread order: 'asc' (oldest message first) or 'desc' (newest first)
 
    :Type: ``Literal['asc', 'desc']``
    :CLI flag: ``--mbox-sort-order``
    :Default: ``'asc'``
    :Choices: ``asc``, ``desc``
-   :Importance: advanced
 
 **subject_as_h1**
 
@@ -8171,13 +8169,12 @@ to prevent SSRF attacks.
 
 **sort_order**
 
-   Email chain sort order: 'asc' (oldest first) or 'desc' (newest first)
+   Thread order: 'asc' (oldest message first) or 'desc' (newest first)
 
    :Type: ``Literal['asc', 'desc']``
    :CLI flag: ``--outlook-sort-order``
    :Default: ``'asc'``
    :Choices: ``asc``, ``desc``
-   :Importance: advanced
 
 **subject_as_h1**
 
@@ -8625,6 +8622,24 @@ including page selection, image handling, and formatting preferences.
 
    :Type: ``bool``
    :CLI flag: ``--pdf-no-join-split-tables``
+   :Default: ``True``
+   :Importance: advanced
+
+**keep_page_breaks**
+
+   Mark pages the author ended on purpose, so Word starts a new page there
+
+   :Type: ``bool``
+   :CLI flag: ``--pdf-no-keep-page-breaks``
+   :Default: ``True``
+   :Importance: advanced
+
+**detect_footnotes**
+
+   Read footnotes below a page's separator rule as real footnotes
+
+   :Type: ``bool``
+   :CLI flag: ``--pdf-no-detect-footnotes``
    :Default: ``True``
    :Importance: advanced
 

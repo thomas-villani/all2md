@@ -3,9 +3,10 @@
   '''
   # Release Notes
   
+  ## releases@example.com — 03/01/25 09:00
+  
   From: releases@example.com
   To: team@example.com
-  Date: 03/01/25 09:00
   
   Team,
   
@@ -25,10 +26,11 @@
   '''
   # Re: Meeting Follow-up
   
+  ## carol@example.com — 03/02/25 16:45
+  
   From: carol@example.com
   To: alice@example.com, bob@example.com
   cc: project@example.com
-  Date: 03/02/25 16:45
   
   Hi team,
   
@@ -46,9 +48,10 @@
   '''
   # Project Update
   
+  ## alice@example.com — 02/28/25 12:30
+  
   From: alice@example.com
   To: bob@example.com
-  Date: 02/28/25 12:30
   
   Hello Bob,
   
