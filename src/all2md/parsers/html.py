@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import stat
+from collections.abc import Iterable
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import urljoin, urlparse
@@ -1199,13 +1200,25 @@ class HtmlToAstConverter(BaseParser):
             List node with items
 
         """
+        from bs4.element import Comment
+
         ordered = node.name == "ol"
         items: list[ListItem] = []
 
-        for li in node.find_all("li", recursive=False):
-            item = self._process_list_item_to_ast(li)
-            if item:
-                items.append(item)
+        for child in node.children:
+            if getattr(child, "name", None) == "li":
+                items.append(self._process_list_item_to_ast(child))
+                continue
+            # Word and Outlook put a nested list directly in its parent list
+            # rather than in an <li>; browsers show it under the item before.
+            # Anything else found there is kept the same way, not dropped.
+            stray = [] if isinstance(child, Comment) else self._process_list_children([child])
+            if not stray:
+                continue
+            if items:
+                items[-1].children.extend(stray)
+            else:
+                items.append(ListItem(children=stray))
 
         # Preserve the ordered-list start value (<ol start="N">). Without this
         # the numbering was silently reset to 1 on every HTML -> AST conversion.
@@ -1234,6 +1247,22 @@ class HtmlToAstConverter(BaseParser):
             List item node
 
         """
+        return ListItem(children=self._process_list_children(node.children))
+
+    def _process_list_children(self, nodes: Iterable[Any]) -> list[Node]:
+        """Convert the children of a list item to block nodes.
+
+        Parameters
+        ----------
+        nodes : Iterable[Any]
+            Child elements and strings
+
+        Returns
+        -------
+        list[Node]
+            Block nodes, with inline runs wrapped in paragraphs
+
+        """
         # Separate inline content (wrapped in a synthesized Paragraph) from block children,
         # which are adopted directly. A block child includes a nested list but also a loose
         # item's own <p>, <blockquote>, <table>, etc. Wrapping such a block in a Paragraph
@@ -1242,7 +1271,7 @@ class HtmlToAstConverter(BaseParser):
         children: list[Node] = []
         inline_content: list[Node] = []
 
-        for child in node.children:
+        for child in nodes:
             if self._carries_block_content(child):
                 # Flush accumulated inline content as a paragraph before the block child.
                 if inline_content:
@@ -1267,7 +1296,7 @@ class HtmlToAstConverter(BaseParser):
         if inline_content:
             children.append(Paragraph(content=inline_content))
 
-        return ListItem(children=children)
+        return children
 
     def _process_code_block_to_ast(self, node: Any) -> CodeBlock:
         """Process pre element to CodeBlock node.
