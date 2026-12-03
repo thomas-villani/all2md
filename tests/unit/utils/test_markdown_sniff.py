@@ -99,3 +99,23 @@ class TestDetection:
         output = to_markdown(io.BytesIO(MARKDOWN["todo-with-emphasis"].encode()))
         assert output.startswith("# TODO")
         assert "\\#" not in output and "**Bob**" in output
+
+
+@pytest.mark.unit
+class TestLoneHeading:
+    """A text that is nothing but one heading line is Markdown."""
+
+    @pytest.mark.parametrize("text", [b"# Hello World", b"# Hello World\n", b"## Notes\n\n", b"\n### A title\n"])
+    def test_lone_heading_is_markdown(self, text: bytes) -> None:
+        assert looks_like_markdown(text)
+
+    @pytest.mark.parametrize(
+        "text", [b"#!/bin/sh", b"#include <stdio.h>", b"#hashtag", b"# comment\necho hi", b"# a\n# b"]
+    )
+    def test_other_hash_lines_are_not(self, text: bytes) -> None:
+        assert not looks_like_markdown(text)
+
+    def test_to_markdown_keeps_a_one_line_heading(self) -> None:
+        from all2md import to_markdown
+
+        assert to_markdown("# Hello World").strip() == "# Hello World"
