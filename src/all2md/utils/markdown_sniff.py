@@ -17,6 +17,10 @@ another language's own syntax: a program's statements, an reST directive or
 role, an Org keyword. Code inside fenced blocks is set aside first, since a
 README full of shell examples is still Markdown.
 
+The one exception to two kinds of mark is text that is a single heading line and
+nothing else (``echo "# Notes" | all2md -``): there is no program or config file
+to mistake it for, and reading it as plain text would escape it to ``\# Notes``.
+
 A front matter block (YAML between ``---`` lines, or TOML between ``+++``)
 opening the text is set aside the same way, and is itself a sign: it is how
 static-site and note-taking tools write Markdown, and the YAML detector would
@@ -32,6 +36,8 @@ _SAMPLE_CHARS = 64 * 1024
 _FRONT_MATTER = re.compile(r"\A(?:---|\+\+\+)[ \t]*\n.*?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\n|\Z)", re.DOTALL)
 _FENCED_BLOCK = re.compile(r"^[ ]{0,3}(```|~~~)[^\n]*\n.*?^[ ]{0,3}\1[ \t]*$", re.DOTALL | re.MULTILINE)
 _YAML_KEY_LINE = re.compile(r"^[\w.\"'-]+[ \t]*:(?:[ \t]|$)")
+# Text that is nothing but one ATX heading: ``echo "# Notes" | all2md -``.
+_LONE_HEADING = re.compile(r"\A\s*#{1,6}[ \t]+\S[^\n]*\s*\Z")
 
 _MARKS: dict[str, re.Pattern[str]] = {
     # A heading has a blank line (or the start) above and a blank line (or the end) below.
@@ -67,6 +73,8 @@ def _body_is_markdown(text: str) -> bool:
     prose = _FENCED_BLOCK.sub("", text)
     if _NOT_MARKDOWN.search(prose):
         return False
+    if _LONE_HEADING.match(prose):
+        return True
     kinds = {name for name, pattern in _MARKS.items() if pattern.search(text if name == "fence" else prose)}
     return len(kinds) >= 2
 
