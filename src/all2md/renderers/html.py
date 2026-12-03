@@ -774,9 +774,12 @@ hr {
         # Store for TOC (extract plain text to avoid HTML tags in TOC entries)
         plain_text_content = strip_html_tags(content)
 
-        # Generate semantic heading ID from content (bare slug for first occurrence,
-        # suffixed for duplicates, matching GitHub-style anchor link conventions)
-        slug = slugify(plain_text_content, max_length=50)
+        # A heading that carries its own id (the add-heading-ids transform, an
+        # explicit {#id} in the source) keeps it. Otherwise generate a semantic ID
+        # from the content (bare slug for the first occurrence, suffixed for
+        # duplicates, matching GitHub-style anchor link conventions).
+        own_id = node.metadata.get("id") if node.metadata else None
+        slug = str(own_id) if isinstance(own_id, str) and own_id else slugify(plain_text_content, max_length=50)
         if slug in self._seen_heading_slugs:
             self._seen_heading_slugs[slug] += 1
             heading_id = f"{slug}-{self._seen_heading_slugs[slug]}"
