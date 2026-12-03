@@ -650,10 +650,22 @@ Feature Comparison
 Limitations
 ~~~~~~~~~~~
 
+**Local images (DOCX, ODT, EPUB, and the arXiv packager):**
+
+- An image that points at a file on disk is skipped, with a warning, unless the renderer's
+  ``local_files`` option allows it:
+  ``DocxRendererOptions(local_files=LocalFileAccessOptions(allow_local_files=True))``.
+  Add ``local_file_allowlist`` to limit the folders. Only image files under
+  ``max_asset_size_bytes`` are read, and a relative path is found from the source
+  document's folder. This is off by default since 1.19, so a document you didn't write
+  can't copy your files into its output; see :doc:`security`.
+
 **DOCX:**
+
 - Nested tables may have layout issues
 - Some advanced Markdown extensions not supported
-- Image paths must be accessible at render time
+- A template (``template_path``) gives its styles, page setup, headers and footers; its
+  body text is kept only with ``clear_template_body=False``
 
 **HTML:**
 - No automatic styling (unless CSS provided)
@@ -664,10 +676,8 @@ Limitations
 - Limited font embedding support
 - No interactive elements
 - Fixed page layout (not responsive)
-- Images must be accessible at render time
 
 **EPUB:**
-- Images must be accessible at render time
 - Limited styling control (depends on ereader)
 - Chapter splitting required for logical structure
 
@@ -682,12 +692,10 @@ Limitations
 - Directive syntax may differ from original
 
 **ODT:**
-- Images must be accessible at render time
 - Complex formatting may require manual adjustment
 - Font availability depends on LibreOffice installation
 
 **ODP:**
-- Images must be accessible at render time
 - Slide layouts are basic without custom templates
 - Font availability depends on LibreOffice installation
 

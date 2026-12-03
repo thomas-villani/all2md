@@ -39,8 +39,14 @@ all2md docs.md --output-format rst -o docs.rst
 ### DOCX Generation Options
 
 ```bash
-# Use a custom template
-all2md report.md --output-format docx --docx-renderer-template-path company.docx -o report.docx
+# Use a custom template: its styles, page setup, headers and footers (not its body text)
+all2md report.md --out report.docx --template-docx company.docx
+
+# Keep the template's body text too (a cover page, a letterhead in the body)
+all2md report.md --out report.docx --template-docx letterhead.docx --docx-renderer-no-clear-template-body
+
+# Embed the local images the Markdown points at (skipped by default)
+all2md report.md --out report.docx --docx-renderer-local-files-allow-local-files
 ```
 
 ### PDF Generation Options
@@ -146,9 +152,12 @@ from_markdown("report.md", "pdf", output="report.pdf")
 
 ```python
 from all2md import from_markdown
-from all2md.options.docx_render import DocxRendererOptions
+from all2md.options import DocxRendererOptions, LocalFileAccessOptions
 
-opts = DocxRendererOptions()
+opts = DocxRendererOptions(
+    template_path="company.docx",
+    local_files=LocalFileAccessOptions(allow_local_files=True),  # embed local images
+)
 from_markdown("report.md", "docx", output="report.docx", renderer_options=opts)
 ```
 
@@ -187,6 +196,7 @@ result = packager.package(doc, "submission.tar.gz", bib_file="references.bib")
 
 - Use Markdown headings to structure slides (each `# Heading` becomes a new slide in PPTX)
 - HTML output is a self-contained, offline-ready page by default; pass `--html-renderer-no-standalone` for just the content fragment
-- The ArXiv packager automatically extracts figures and generates proper LaTeX
+- Local images (`![Chart](chart.png)`) are skipped unless allowed, with a warning naming the flag: `--docx-renderer-local-files-allow-local-files` for Word, `--odt-renderer-...` and `--epub-renderer-...` likewise. Only allow it for Markdown you trust. A relative path is found from the Markdown file's folder.
+- The ArXiv packager generates LaTeX; to include local figures, pass `local_files=LocalFileAccessOptions(allow_local_files=True)` in `ArxivPackagerOptions` (the `arxiv` command has no flag for it yet)
 - Use `all2md list-formats` to check which output renderers are available
 - Use `all2md check-deps` to verify dependencies for your target format

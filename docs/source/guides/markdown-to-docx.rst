@@ -53,6 +53,42 @@ contents and style changes all work:
 To keep every ``#`` heading as ``Heading 1`` instead of promoting the first to ``Title``, add
 ``--docx-renderer-no-promote-title``.
 
+Include images
+--------------
+
+A Markdown image that points at a file on your machine, such as ``![Chart](chart.png)``, is left
+out by default, with a warning:
+
+.. code-block:: text
+
+   WARNING: Skipped local image 'chart.png': reading local files is off. To embed it, set
+   --docx-renderer-local-files-allow-local-files, ...
+
+all2md doesn't read local files unless you allow it, so a document you didn't write can't copy
+files from your machine into a Word file you then share. For your own documents, allow it:
+
+.. code-block:: bash
+
+   all2md answer.md --out answer.docx --docx-renderer-local-files-allow-local-files
+
+A relative path is found from the folder the Markdown file is in. Only image files are embedded,
+up to the size limit (``--max-asset-size-bytes``, 50 MB by default). To limit which folders
+images can come from, also give ``--docx-renderer-local-files-local-file-allowlist`` one or more
+folders. Images given as ``data:`` URIs are always embedded, and ``http``/``https`` images are
+fetched only with ``--docx-renderer-network-allow-remote-fetch``.
+
+In a config file:
+
+.. code-block:: toml
+
+   [docx.local_files]
+   allow_local_files = true
+
+From Python, pass ``local_files=LocalFileAccessOptions(allow_local_files=True)`` in the
+``DocxRendererOptions``, as shown in `Use it from Python`_.
+
+Before version 1.19, local images were always read. See :ref:`upgrading-to-1-19-and-1-20`.
+
 Use your house style
 --------------------
 
@@ -146,6 +182,17 @@ Pass ``clear_template_body=False`` to keep the template's text:
 .. code-block:: python
 
    options = DocxRendererOptions(template_path="letterhead.docx", clear_template_body=False)
+
+To embed the document's local images (see `Include images`_):
+
+.. code-block:: python
+
+   from all2md.options import LocalFileAccessOptions
+
+   options = DocxRendererOptions(
+       template_path="house.docx",
+       local_files=LocalFileAccessOptions(allow_local_files=True),
+   )
 
 .. _round-trip-editing-with-template-preservation:
 

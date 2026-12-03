@@ -99,6 +99,9 @@ Generate Word documents, PDFs, and more from your Markdown files:
    # ... using your own styles
    all2md report.md --out report.docx --template-docx house.docx
 
+   # ... with the images report.md points at on your disk
+   all2md report.md --out report.docx --docx-renderer-local-files-allow-local-files
+
    # Convert Markdown to PDF
    all2md notes.md --out notes.pdf
 
@@ -107,6 +110,9 @@ Generate Word documents, PDFs, and more from your Markdown files:
 
    # Convert Markdown to PowerPoint
    all2md slides.md --out presentation.pptx
+
+Local images are left out unless you allow them, as in the third command, and a template gives
+its styles but not its text. :doc:`/guides/markdown-to-docx` covers both.
 
 **Python API**
 
