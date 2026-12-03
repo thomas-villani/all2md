@@ -1550,7 +1550,7 @@ def apply_security_preset(parsed_args: argparse.Namespace, options: dict[str, An
     # Show warning if preset is used
     if preset_used:
         print(f"Security preset applied: {preset_used}", file=sys.stderr)
-        print("Note: Individual security flags can override preset values if specified explicitly.", file=sys.stderr)
+        print("Note: Flags given on the command line override the preset's values.", file=sys.stderr)
 
     return options
 
@@ -1620,13 +1620,12 @@ def setup_and_validate_options(
             print("Warning: [rich] config section must be a table; ignoring.", file=sys.stderr)
     parsed_args._rich_theme_styles = rich_theme_styles
 
-    # Map CLI arguments to options (CLI args take highest priority)
+    # Map CLI arguments to options. A security preset sits above the config
+    # file and below explicit flags, so a flag can relax or tighten one setting.
     builder = DynamicCLIBuilder()
-    options = builder.map_args_to_options(parsed_args, config_from_file)
+    preset_options = apply_security_preset(parsed_args, {})
+    options = builder.map_args_to_options(parsed_args, config_from_file, preset_options=preset_options)
     format_arg = cast(DocumentFormat, parsed_args.format if parsed_args.format != "auto" else "auto")
-
-    # Apply security presets if specified
-    options = apply_security_preset(parsed_args, options)
 
     # Build transform instances if --transform was used
     transforms = build_transform_instances(parsed_args)

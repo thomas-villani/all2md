@@ -37,10 +37,12 @@ Please include the following information in your report:
 
 We release patches for security vulnerabilities for the following versions:
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.x.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+| Version                      | Supported          |
+| ---------------------------- | ------------------ |
+| Latest release (1.20.x)      | :white_check_mark: |
+| Earlier releases             | :x:                |
+
+Fixes go into a new release, so upgrade to get them.
 
 ## Security Features
 
@@ -89,6 +91,11 @@ all2md implements several security measures to protect against common vulnerabil
 - **Permission Validation**: Checks file permissions before operations
 - **Symlink Detection**: Optionally prevents following symbolic links
 - **No Arbitrary Code Execution**: Does not execute code from parsed documents
+- **Local Files Off by Default**: A document cannot make all2md read other files from your
+  disk. HTML input reads local files only under `local_files`; since 1.19 the same applies
+  to images when rendering to DOCX, PPTX, PDF, ODT, ODP, EPUB or an arXiv bundle
+  (`--docx-renderer-local-files-allow-local-files` and the like), and RST `include`,
+  `:file:` and `:url:` need `--rst-parse-includes`
 
 ## Security Best Practices for Users
 
@@ -236,6 +243,13 @@ Security advisories will be published:
 - GitHub Security Advisories
 - Release notes in CHANGELOG.md
 - Package metadata on PyPI
+
+Published advisories:
+
+| Advisory | Fixed in | Summary |
+| -------- | -------- | ------- |
+| [GHSA-r22j-w6gv-233x](https://github.com/thomas-villani/all2md/security/advisories/GHSA-r22j-w6gv-233x) | 1.19.0 | Rendering to DOCX, PPTX, PDF, ODT, ODP, EPUB or an arXiv bundle could read any local file an image pointed at. Local images now need the renderer's `local_files` option. |
+| [GHSA-q9p2-g3hh-xx9c](https://github.com/thomas-villani/all2md/security/advisories/GHSA-q9p2-g3hh-xx9c) | 1.19.0 | An RST file's `include` and the `:file:` and `:url:` options of `raw` and `csv-table` could read local files or fetch URLs. They now need `--rst-parse-includes`. |
 
 ## Security Research
 
