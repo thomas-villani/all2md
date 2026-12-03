@@ -63,7 +63,7 @@ dependencies = [
     "platformdirs>=4.0.0",  # Per-OS cache/config dirs (zero-dependency); used by the conversion cache
     # Markdown is the hub format: `all2md README.md`, `view` and `read` all parse it. Pure
     # Python with no dependencies of its own, so it is core rather than an extra.
-    "mistune>=3.3.2",  # 3.3 fixes single-line $$...$$ block-math parsing
+    "mistune>=3.3.4",  # 3.3.4 fixes CVE-2026-97698 and CVE-2026-97699; 3.3 fixes single-line $$...$$
 ]
 
 [project.urls]
@@ -278,7 +278,7 @@ all = [
     "fastmcp>=3.4.10",
     "httpx>=0.28.1",
     "jinja2>=3.1.0",
-    "mistune>=3.3.2",  # 3.3 fixes single-line $$...$$ block-math parsing
+    "mistune>=3.3.4",  # 3.3.4 fixes CVE-2026-97698 and CVE-2026-97699; 3.3 fixes single-line $$...$$
     "odfpy>=1.4.1",
     "openpyxl>=3.1.5",
     "orgparse>=0.4.20251020",
