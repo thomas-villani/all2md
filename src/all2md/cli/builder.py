@@ -75,6 +75,26 @@ def _cached_type_hints(options_class: type) -> dict[str, Any]:
     return cached
 
 
+def _transform_parameter_dests() -> frozenset[str]:
+    """Return the argparse destinations of every transform's CLI parameters.
+
+    They configure a ``--transform``, not a converter, so they are not options
+    and must not be reported as unknown arguments.
+    """
+    from all2md.transforms.registry import transform_registry
+
+    dests: set[str] = set()
+    for transform_name in transform_registry.list_transforms():
+        try:
+            metadata = transform_registry.get_metadata(transform_name)
+        except Exception:  # noqa: BLE001 - a broken plugin must not break the CLI
+            continue
+        for param_name, param_spec in metadata.parameters.items():
+            if param_spec.should_expose():
+                dests.add(param_spec.get_dest_name(param_name, transform_name))
+    return frozenset(dests)
+
+
 class DynamicCLIBuilder:
     """Builds CLI arguments dynamically from options dataclasses.
 
@@ -1817,7 +1837,12 @@ Examples:
                 if format_field_key not in provided_args:
                     options[format_field_key] = global_value
 
-    def map_args_to_options(self, parsed_args: argparse.Namespace, json_options: dict | None = None) -> dict:
+    def map_args_to_options(
+        self,
+        parsed_args: argparse.Namespace,
+        json_options: dict | None = None,
+        preset_options: dict[str, Any] | None = None,
+    ) -> dict:
         """Map CLI arguments to options using dot notation parsing.
 
         This simplified version uses dot notation in argument destinations
@@ -1829,6 +1854,9 @@ Examples:
             Parsed command line arguments
         json_options : dict or None
             Options loaded from JSON file
+        preset_options : dict or None
+            Dot-notation options a security preset sets. They override the
+            environment and the config file, and explicit flags override them.
 
         Returns
         -------
@@ -1861,81 +1889,85 @@ Examples:
 
         # Define CLI-only arguments that should not be mapped to converter options
         # These are arguments handled directly by the CLI layer
-        cli_only_args = {
-            # Core arguments from builder.build_parser
-            "input",
-            "out",
-            "format",
-            "output_format",
-            "config",
-            "no_config",
-            "preset",
-            "verbose",
-            "log_level",
-            "log_file",
-            "trace",
-            "strict_args",
-            "about",
-            "_provided_args",
-            "_env_args",
-            # Note: 'version' uses argparse.SUPPRESS and doesn't appear in namespace
-            # Multi-file processing arguments from cli.create_parser
-            "rich",
-            "pager",
-            "progress",
-            "output_dir",
-            "output_extension",
-            "recursive",
-            "parallel",
-            "skip_errors",
-            "preserve_structure",
-            "zip",
-            "assets_layout",
-            "watch",
-            "watch_debounce",
-            "collate",
-            "no_summary",
-            "save_config",
-            "dry_run",
-            "detect_only",
-            "exclude",
-            # Rich output customization arguments
-            "rich_code_theme",
-            "rich_inline_code_theme",
-            "rich_no_word_wrap",
-            "rich_hyperlinks",
-            "clickable_links",
-            "math",
-            "rich_justify",
-            "force_rich",
-            # Security presets from cli.create_parser
-            "strict_html_sanitize",
-            "safe_mode",
-            "paranoid_mode",
-            # Transform arguments
-            "transforms",
-            # Merge-from-list arguments
-            "merge_from_list",
-            "generate_toc",
-            "toc_title",
-            "toc_depth",
-            "toc_position",
-            "list_separator",
-            "no_section_titles",
-            "section_titles",
-            # Batch-from-list arguments
-            "batch_from_list",
-            "null",
-            # Section extraction and outline arguments
-            "extract",
-            "outline",
-            "outline_max_level",
-            "line_numbers",
-            "slice_spec",
-            "lines",
-            "head",
-            "tail",
-        } | global_attachment_fields  # Union with global attachment fields
+        cli_only_args = (
+            {
+                # Core arguments from builder.build_parser
+                "input",
+                "out",
+                "format",
+                "output_format",
+                "config",
+                "no_config",
+                "preset",
+                "verbose",
+                "log_level",
+                "log_file",
+                "trace",
+                "strict_args",
+                "about",
+                "_provided_args",
+                "_env_args",
+                # Note: 'version' uses argparse.SUPPRESS and doesn't appear in namespace
+                # Multi-file processing arguments from cli.create_parser
+                "rich",
+                "pager",
+                "progress",
+                "output_dir",
+                "output_extension",
+                "recursive",
+                "parallel",
+                "skip_errors",
+                "preserve_structure",
+                "zip",
+                "assets_layout",
+                "watch",
+                "watch_debounce",
+                "collate",
+                "no_summary",
+                "save_config",
+                "dry_run",
+                "detect_only",
+                "exclude",
+                # Rich output customization arguments
+                "rich_code_theme",
+                "rich_inline_code_theme",
+                "rich_no_word_wrap",
+                "rich_hyperlinks",
+                "clickable_links",
+                "math",
+                "rich_justify",
+                "force_rich",
+                # Security presets from cli.create_parser
+                "strict_html_sanitize",
+                "safe_mode",
+                "paranoid_mode",
+                # Transform arguments
+                "transforms",
+                # Merge-from-list arguments
+                "merge_from_list",
+                "generate_toc",
+                "toc_title",
+                "toc_depth",
+                "toc_position",
+                "list_separator",
+                "no_section_titles",
+                "section_titles",
+                # Batch-from-list arguments
+                "batch_from_list",
+                "null",
+                # Section extraction and outline arguments
+                "extract",
+                "outline",
+                "outline_max_level",
+                "line_numbers",
+                "slice_spec",
+                "lines",
+                "head",
+                "tail",
+            }
+            | global_attachment_fields
+            | _transform_parameter_dests()
+        )
 
         def apply(names: set[str], unknown: list[str]) -> None:
             for arg_name, arg_value in args_dict.items():
@@ -1954,11 +1986,14 @@ Examples:
             self._propagate_global_attachment_fields(names, args_dict, options_classes, options)
 
         # Lowest first: ALL2MD_<DEST> environment defaults, then the config file
-        # (flattened to the same dot-notation keys), then explicit flags. An
-        # environment variable naming no option is not an unknown argument.
+        # (flattened to the same dot-notation keys), then a security preset, then
+        # explicit flags. An environment variable naming no option is not an
+        # unknown argument.
         apply(env_args, [])
         if json_options:
             options.update(self._flatten_config_options(json_options))
+        if preset_options:
+            options.update(preset_options)
         apply(provided_args, unknown_args)
 
         # Validate unknown arguments
