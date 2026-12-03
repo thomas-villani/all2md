@@ -2550,6 +2550,14 @@ to prevent SSRF attacks.
    :Default: ``'asc'``
    :Choices: ``asc``, ``desc``
 
+**collapse_boilerplate**
+
+   Show a long paragraph repeated across messages (such as a confidentiality notice) only once
+
+   :Type: ``bool``
+   :CLI flag: ``--eml-collapse-boilerplate``
+   :Default: ``False``
+
 **subject_as_h1**
 
    Include subject line as H1 heading
@@ -6032,6 +6040,14 @@ to prevent SSRF attacks.
    :Default: ``'asc'``
    :Choices: ``asc``, ``desc``
 
+**collapse_boilerplate**
+
+   Show a long paragraph repeated across messages (such as a confidentiality notice) only once
+
+   :Type: ``bool``
+   :CLI flag: ``--mbox-collapse-boilerplate``
+   :Default: ``False``
+
 **subject_as_h1**
 
    Include subject line as H1 heading
@@ -8175,6 +8191,14 @@ to prevent SSRF attacks.
    :CLI flag: ``--outlook-sort-order``
    :Default: ``'asc'``
    :Choices: ``asc``, ``desc``
+
+**collapse_boilerplate**
+
+   Show a long paragraph repeated across messages (such as a confidentiality notice) only once
+
+   :Type: ``bool``
+   :CLI flag: ``--outlook-collapse-boilerplate``
+   :Default: ``False``
 
 **subject_as_h1**
 

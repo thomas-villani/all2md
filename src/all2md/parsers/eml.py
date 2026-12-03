@@ -32,6 +32,7 @@ from all2md.ast import (
     Text,
     ThematicBreak,
 )
+from all2md.ast.utils import extract_text
 from all2md.constants import DEFAULT_URL_WRAPPERS
 from all2md.converter_metadata import ConverterMetadata
 from all2md.exceptions import DependencyError, MalformedFileError, ParsingError, ValidationError
@@ -398,6 +399,20 @@ def _extract_part_content(part: EmailMessage | Message, options: EmlOptions) -> 
             return ""
 
 
+def eml_html_options(options: EmlOptions) -> HtmlOptions:
+    """Return the HTML options matching an email's attachment and security settings."""
+    return HtmlOptions(
+        extract_title=False,
+        convert_nbsp=False,
+        strip_dangerous_elements=True,
+        attachment_mode=options.attachment_mode,
+        attachment_output_dir=options.attachment_output_dir,
+        attachment_base_url=options.attachment_base_url,
+        # Network security settings from EML options
+        network=options.html_network,
+    )
+
+
 def convert_eml_html_to_markdown(html_content: str, options: EmlOptions) -> str:
     """Convert HTML content to Markdown.
 
@@ -418,17 +433,7 @@ def convert_eml_html_to_markdown(html_content: str, options: EmlOptions) -> str:
         # Create MarkdownRendererOptions with default hash headings
         md_options = MarkdownRendererOptions(use_hash_headings=True)
 
-        # Create HTML options that match EML preferences and security settings
-        html_options = HtmlOptions(
-            extract_title=False,
-            convert_nbsp=False,
-            strip_dangerous_elements=True,
-            attachment_mode=options.attachment_mode,
-            attachment_output_dir=options.attachment_output_dir,
-            attachment_base_url=options.attachment_base_url,
-            # Network security settings from EML options
-            network=options.html_network,
-        )
+        html_options = eml_html_options(options)
 
         # Convert HTML to Markdown
 
@@ -1315,6 +1320,43 @@ def _clean_quoted_content(content: str) -> str:
     return "\n".join(cleaned_lines)
 
 
+_BOILERPLATE_MIN_CHARS = 120
+
+
+def collapse_boilerplate(nodes: list[Node], seen: set[str], options: EmlOptions) -> list[Node]:
+    """Drop long paragraphs that were already shown (``collapse_boilerplate``).
+
+    Parameters
+    ----------
+    nodes : list[Node]
+        One message's body nodes.
+    seen : set[str]
+        Paragraph texts shown so far, updated in place. Use one set for a
+        whole document.
+    options : EmlOptions
+        Nothing is dropped unless ``collapse_boilerplate`` is set.
+
+    Returns
+    -------
+    list[Node]
+        The nodes to show. Only top-level paragraphs of at least 120
+        characters, ignoring whitespace, are ever dropped.
+
+    """
+    if not options.collapse_boilerplate:
+        return nodes
+    kept: list[Node] = []
+    for node in nodes:
+        if isinstance(node, Paragraph):
+            key = _squash(extract_text(node)).casefold()
+            if len(key) >= _BOILERPLATE_MIN_CHARS:
+                if key in seen:
+                    continue
+                seen.add(key)
+        kept.append(node)
+    return kept
+
+
 def format_email_thread(
     messages: list[dict[str, Any]], options: EmlOptions, *, subject: str | None = None
 ) -> list[Node]:
@@ -1331,8 +1373,8 @@ def format_email_thread(
     messages : list[dict[str, Any]]
         Messages in display order, as dictionaries with ``from``, ``to``,
         ``cc``, ``subject``, ``date`` (a datetime) or ``date_text`` (a date
-        that could not be read), ``content``, ``content_is_markdown`` and
-        ``attachment_nodes``.
+        that could not be read), ``content`` with ``content_is_markdown``, or
+        ``content_nodes``, and ``attachment_nodes``.
     options : EmlOptions
         Formatting options (``subject_as_h1``, ``include_headers``, date
         format).
@@ -1352,6 +1394,7 @@ def format_email_thread(
     if options.subject_as_h1 and shown_subject:
         children.append(Heading(level=1, content=[Text(content=shown_subject)]))
 
+    seen: set[str] = set()
     for item in messages:
         if options.include_headers:
             sender = sender_display_name(item.get("from", ""))
@@ -1379,8 +1422,10 @@ def format_email_thread(
         # Bodies converted from HTML/RTF are already Markdown and get re-parsed
         # into rich nodes; plain text stays plain (and escaped).
         content = item.get("content", "")
+        body: list[Node] = item.get("content_nodes") or []
         if content.strip():
-            children.extend(parse_email_body(content, is_markdown=item.get("content_is_markdown", False)))
+            body = parse_email_body(content, is_markdown=item.get("content_is_markdown", False))
+        children.extend(collapse_boilerplate(body, seen, options))
 
         # Attachments are real AST nodes, not Markdown spliced into the body.
         children.extend(item.get("attachment_nodes") or [])
@@ -1491,18 +1536,26 @@ class EmlToAstConverter(BaseParser):
                 message["content"] = clean_plain_text_links(message["content"])
 
             messages: list[dict[str, Any]] = [message]
+            from_html = False
             if self.options.preserve_thread_structure and message["content"]:
                 cleaned_content = message["content"].replace("\u200b", "").replace("\ufeff", "").replace("\u202f", " ")
                 parts = split_chain(cleaned_content, self.options)
                 # The first part is this email's own text; the rest are the
                 # messages it quotes, newest first.
+                # The HTML body keeps the quote nesting the plain text lost, so
+                # it is used when it accounts for every message found there.
+                html_parts = self._split_html_body(eml_msg, message)
+                if html_parts and len(html_parts) >= len(parts):
+                    parts, from_html = html_parts, True
+                    message["content_nodes"] = parts[0]["content_nodes"]
+                else:
+                    for part in parts[1:]:
+                        part["content_is_markdown"] = message.get("content_is_markdown", False)
                 message["content"] = parts[0]["content"]
-                for part in parts[1:]:
-                    part["content_is_markdown"] = message.get("content_is_markdown", False)
                 messages.extend(parts[1:])
 
             for msg in messages:
-                if "content" in msg:
+                if "content" in msg and not from_html:
                     msg["content"] = clean_message(msg["content"], self.options)
 
             # Order by place in the chain, not by date: a quoted message's
@@ -1525,6 +1578,28 @@ class EmlToAstConverter(BaseParser):
             raise ParsingError(
                 f"Failed to process email content: {str(e)}", parsing_stage="content_processing", original_error=e
             ) from e
+
+    def _split_html_body(self, eml_msg: Any, message: dict[str, Any]) -> list[dict[str, Any]] | None:
+        """Split the HTML body into its messages, or None when it must not be used.
+
+        An HTML-only body the options leave unconverted, and a body in several
+        text parts (a mailing list's footer), keep the existing path.
+        """
+        if not self.options.include_html_parts or not isinstance(eml_msg, EmailMessage):
+            return None
+        types = [part.get_content_type() for part in eml_msg.walk() if not part.is_multipart()]
+        if types.count("text/html") != 1 or types.count("text/plain") > 1:
+            return None
+        has_plain = self.options.include_plain_parts and "text/plain" in types
+        if not has_plain and not message.get("content_is_markdown"):
+            return None
+        body = eml_msg.get_body(preferencelist=("html",))
+        if body is None:
+            return None
+
+        from all2md.parsers._eml_html_thread import split_html_thread
+
+        return split_html_thread(_extract_part_content(body, self.options), self.options)
 
     def format_email_chain_as_ast(self, eml_chain: list[dict[str, Any]], subject: str | None = None) -> Document:
         """Convert email chain to AST Document.

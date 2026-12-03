@@ -19,6 +19,7 @@ from all2md.constants import (
     DEFAULT_DETECT_REPLY_SEPARATORS,
     DEFAULT_EMAIL_SORT_ORDER,
     DEFAULT_EML_ATTACH_SECTION_TITLE,
+    DEFAULT_EML_COLLAPSE_BOILERPLATE,
     DEFAULT_EML_INCLUDE_ATTACH_SECTION_HEADING,
     DEFAULT_EML_INCLUDE_HTML_PARTS,
     DEFAULT_EML_INCLUDE_PLAIN_PARTS,
@@ -68,6 +69,8 @@ class EmlOptions(BaseParserOptions, AttachmentOptionsMixin):
         Whether to preserve both raw and decoded header values.
     clean_wrapped_urls : bool, default True
         Whether to clean URL defense/safety wrappers from links.
+    collapse_boilerplate : bool, default False
+        Whether to show a long paragraph repeated across messages only once.
     url_wrappers : list[str], default from constants
         List of URL wrapper domains to clean (urldefense.com, safelinks, etc.).
 
@@ -151,6 +154,12 @@ class EmlOptions(BaseParserOptions, AttachmentOptionsMixin):
         metadata={
             "help": "Thread order: 'asc' (oldest message first) or 'desc' (newest first)",
             "choices": ["asc", "desc"],
+        },
+    )
+    collapse_boilerplate: bool = field(
+        default=DEFAULT_EML_COLLAPSE_BOILERPLATE,
+        metadata={
+            "help": "Show a long paragraph repeated across messages (such as a confidentiality notice) only once",
         },
     )
     subject_as_h1: bool = field(
