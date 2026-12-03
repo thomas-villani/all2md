@@ -206,6 +206,7 @@ def _handle_local_path_input(
     recursive: bool,
     extension_allowed: Any,
     include_hidden: bool = False,
+    filter_named_files: bool = True,
 ) -> list[Path]:
     """Process local path input (file, directory, or glob) and return matched files.
 
@@ -220,6 +221,9 @@ def _handle_local_path_input(
     include_hidden : bool
         Whether to include dot-files/dot-folders discovered during directory or
         glob expansion. Explicitly named files are always included.
+    filter_named_files : bool
+        Whether a file named outright must also pass ``extension_allowed``. When
+        False, only files found by expanding a directory or glob are filtered.
 
     Returns
     -------
@@ -239,6 +243,8 @@ def _handle_local_path_input(
                 matched_paths.append(match)
     # Handle single file
     elif input_path.is_file():
+        if not filter_named_files:
+            return [input_path]
         matched_paths.append(input_path)
     # Handle directory
     elif input_path.is_dir():
@@ -315,7 +321,12 @@ def collect_input_files(
     Dot-files and dot-folders discovered while scanning directories or expanding
     globs are skipped unless ``include_hidden`` is ``True``. Explicitly named
     files are always included.
+
+    A file named outright is taken whatever its extension (``data.csv.gz``, a file
+    with none) unless ``extensions`` was given; the registry's extensions only
+    filter what a directory or glob expands to.
     """
+    filter_named_files = extensions is not None
     if extensions is None:
         # Get all supported extensions dynamically from registry
         extensions = list(registry.get_all_extensions())
@@ -345,7 +356,9 @@ def collect_input_files(
             continue
 
         # Handle local paths (files, directories, globs)
-        matched_files = _handle_local_path_input(raw_argument, recursive, extension_allowed, include_hidden)
+        matched_files = _handle_local_path_input(
+            raw_argument, recursive, extension_allowed, include_hidden, filter_named_files
+        )
         local_candidates.extend(matched_files)
 
     # Deduplicate and create items

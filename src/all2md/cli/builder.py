@@ -1837,7 +1837,12 @@ Examples:
                 if format_field_key not in provided_args:
                     options[format_field_key] = global_value
 
-    def map_args_to_options(self, parsed_args: argparse.Namespace, json_options: dict | None = None) -> dict:
+    def map_args_to_options(
+        self,
+        parsed_args: argparse.Namespace,
+        json_options: dict | None = None,
+        preset_options: dict[str, Any] | None = None,
+    ) -> dict:
         """Map CLI arguments to options using dot notation parsing.
 
         This simplified version uses dot notation in argument destinations
@@ -1849,6 +1854,9 @@ Examples:
             Parsed command line arguments
         json_options : dict or None
             Options loaded from JSON file
+        preset_options : dict or None
+            Dot-notation options a security preset sets. They override the
+            environment and the config file, and explicit flags override them.
 
         Returns
         -------
@@ -1978,11 +1986,14 @@ Examples:
             self._propagate_global_attachment_fields(names, args_dict, options_classes, options)
 
         # Lowest first: ALL2MD_<DEST> environment defaults, then the config file
-        # (flattened to the same dot-notation keys), then explicit flags. An
-        # environment variable naming no option is not an unknown argument.
+        # (flattened to the same dot-notation keys), then a security preset, then
+        # explicit flags. An environment variable naming no option is not an
+        # unknown argument.
         apply(env_args, [])
         if json_options:
             options.update(self._flatten_config_options(json_options))
+        if preset_options:
+            options.update(preset_options)
         apply(provided_args, unknown_args)
 
         # Validate unknown arguments

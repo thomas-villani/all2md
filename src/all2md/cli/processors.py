@@ -766,6 +766,13 @@ def _filter_options_for_formats(
     filtered: dict[str, Any] = {}
     parser_fallback: dict[str, Any] = {}
     renderer_fallback: dict[str, Any] = {}
+    # Renderer options whose name the parser also accepts (``local_files``,
+    # ``network``, ``max_asset_size_bytes``): a flat keyword would reach the
+    # parser, so they go to the renderer as an options object instead.
+    renderer_only: dict[str, Any] = {}
+    parser_names = (
+        _format_option_names(registry.get_parser_options_class, (parser_format,)) if parser_format else frozenset()
+    )
 
     # Prefixes that name a real parser/renderer. Used to gate the unknown-format
     # fallback below so that non-format config sections (e.g. [view], [serve],
@@ -790,7 +797,10 @@ def _filter_options_for_formats(
             continue
 
         if renderer_format and prefix in (renderer_format, f"renderer_{renderer_format}"):
-            filtered[terminal] = value
+            if prefix.startswith("renderer_") and terminal in parser_names:
+                renderer_only[terminal] = value
+            else:
+                filtered[terminal] = value
             continue
 
         # Only format-qualified options participate in the unknown-format
@@ -824,6 +834,13 @@ def _filter_options_for_formats(
         for key, value in renderer_fallback.items():
             if key not in filtered:
                 filtered[key] = value
+
+    if renderer_only and renderer_format:
+        from all2md.api import _create_renderer_options_from_kwargs
+
+        renderer_options = _create_renderer_options_from_kwargs(cast(DocumentFormat, renderer_format), **renderer_only)
+        if renderer_options is not None:
+            filtered["renderer_options"] = renderer_options
 
     return filtered
 
@@ -924,7 +941,16 @@ def renderer_kwargs_for(options: dict[str, Any], render_target: str) -> dict[str
     about the other's options.
     """
     names = _format_option_names(registry.get_renderer_options_class, (render_target,))
-    return {key: value for key, value in options.items() if key in names}
+    kept = {key: value for key, value in options.items() if key in names}
+    # The object _filter_options_for_formats built, when it is this renderer's.
+    renderer_options = options.get("renderer_options")
+    if renderer_options is not None:
+        try:
+            if type(renderer_options) is registry.get_renderer_options_class(render_target):
+                kept["renderer_options"] = renderer_options
+        except All2MdError:
+            pass
+    return kept
 
 
 def parser_kwargs_for(options: dict[str, Any], format_arg: str, source: Any = None) -> dict[str, Any]:
@@ -944,7 +970,11 @@ def parser_kwargs_for(options: dict[str, Any], format_arg: str, source: Any = No
         registry.get_parser_options_class, (parser_format,) if parser_format else formats
     )
     renderer_names = _format_option_names(registry.get_renderer_options_class, formats)
-    return {key: value for key, value in options.items() if key in parser_names or key not in renderer_names}
+    return {
+        key: value
+        for key, value in options.items()
+        if key != "renderer_options" and (key in parser_names or key not in renderer_names)
+    }
 
 
 def load_converter_config_options(*, explicit_path: str | None, no_config: bool) -> dict[str, Any]:
@@ -1520,7 +1550,7 @@ def apply_security_preset(parsed_args: argparse.Namespace, options: dict[str, An
     # Show warning if preset is used
     if preset_used:
         print(f"Security preset applied: {preset_used}", file=sys.stderr)
-        print("Note: Individual security flags can override preset values if specified explicitly.", file=sys.stderr)
+        print("Note: Flags given on the command line override the preset's values.", file=sys.stderr)
 
     return options
 
@@ -1590,13 +1620,12 @@ def setup_and_validate_options(
             print("Warning: [rich] config section must be a table; ignoring.", file=sys.stderr)
     parsed_args._rich_theme_styles = rich_theme_styles
 
-    # Map CLI arguments to options (CLI args take highest priority)
+    # Map CLI arguments to options. A security preset sits above the config
+    # file and below explicit flags, so a flag can relax or tighten one setting.
     builder = DynamicCLIBuilder()
-    options = builder.map_args_to_options(parsed_args, config_from_file)
+    preset_options = apply_security_preset(parsed_args, {})
+    options = builder.map_args_to_options(parsed_args, config_from_file, preset_options=preset_options)
     format_arg = cast(DocumentFormat, parsed_args.format if parsed_args.format != "auto" else "auto")
-
-    # Apply security presets if specified
-    options = apply_security_preset(parsed_args, options)
 
     # Build transform instances if --transform was used
     transforms = build_transform_instances(parsed_args)

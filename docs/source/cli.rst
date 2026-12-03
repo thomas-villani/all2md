@@ -4287,6 +4287,39 @@ For absolute maximum security across all operations (not just HTML), use the ``A
    export ALL2MD_DISABLE_NETWORK=1
    all2md webpage.html  # No network access regardless of flags
 
+Word Output Options
+~~~~~~~~~~~~~~~~~~~
+
+These apply when ``--out`` names a ``.docx`` file. :doc:`guides/markdown-to-docx` walks through
+them.
+
+``--template-docx FILE``
+   Use a Word document or template (``.docx`` or ``.dotx``) for the output's styles, page setup,
+   headers and footers. Short name for ``--docx-renderer-template-path``. Since 1.19 the
+   template's body text is left out; it warns when the output isn't Word.
+
+   .. code-block:: bash
+
+      all2md answer.md --out answer.docx --template-docx house.docx
+
+``--docx-renderer-no-clear-template-body``
+   Keep the template's body text, such as a cover page, and add the content after it.
+
+   **Default:** The template's body text is left out (since 1.19)
+
+``--docx-renderer-local-files-allow-local-files``
+   Embed images the document points at on your disk. Only image files are read, up to
+   ``--max-asset-size-bytes``, and a relative path is found from the source document's folder.
+   Limit the folders with ``--docx-renderer-local-files-local-file-allowlist``. The same flags
+   exist for the other renderers that embed images: ``--odt-renderer-...``,
+   ``--epub-renderer-...`` and so on.
+
+   **Default:** Disabled (since 1.19): each skipped image logs a warning naming this flag
+
+   .. code-block:: bash
+
+      all2md report.md --out report.docx --docx-renderer-local-files-allow-local-files
+
 PowerPoint Options
 ~~~~~~~~~~~~~~~~~~
 
@@ -4332,6 +4365,36 @@ Email Options
 
       # Flatten email thread structure
       all2md thread.eml --eml-no-preserve-thread-structure
+
+``--eml-sort-order {asc,desc}``
+   Order of the messages in a reply chain. Each message gets a heading with its sender and date.
+
+   **Default:** ``asc``, oldest first (since 1.20)
+
+   .. code-block:: bash
+
+      # Newest message first
+      all2md thread.eml --eml-sort-order desc
+
+``--eml-collapse-boilerplate``
+   Show a long paragraph that repeats across messages, such as a confidentiality notice, only
+   once. Also ``--mbox-collapse-boilerplate`` and ``--outlook-collapse-boilerplate``.
+
+   **Default:** Disabled
+
+``--eml-no-include-html-parts``
+   Read a reply chain from the plain-text body. When an email has an HTML body, the messages
+   come from it, which keeps their formatting and puts each signature with its own message.
+
+reStructuredText Options
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+``--rst-parse-includes``
+   Follow ``.. include::`` and the ``:file:`` and ``:url:`` options of ``raw`` and
+   ``csv-table``. Only for documents you trust: they read files from your disk or fetch URLs
+   into the output (GHSA-q9p2-g3hh-xx9c).
+
+   **Default:** Disabled (since 1.19): each skipped directive logs a warning
 
 OpenDocument Text (ODT) Options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
