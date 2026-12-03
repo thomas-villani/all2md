@@ -19,11 +19,18 @@ For most users, start with the basic installation:
 
    pip install all2md
 
-This includes support for:
+The base install reads, with no extras:
 
-* CSV/TSV files
-* Email (.eml) files
-* Text files (200+ formats, including source code, JSON, YAML, TOML, and INI)
+* Markdown and plain text
+* Source code and config files: 110+ extensions, including JSON, YAML, TOML and INI
+* CSV/TSV
+* Email (``.eml`` and ``.mbox``)
+* Jupyter notebooks, AsciiDoc, BBCode, DokuWiki and man pages
+* Legacy Word ``.doc`` and PowerPoint ``.ppt``
+* ZIP and TAR archives (7Z and RAR need the ``archive`` extra)
+
+It needs four small pure-Python packages: ``tomli-w``, ``pyyaml``, ``platformdirs`` and
+``mistune``.
 
 HTML parsing requires the ``html`` extra (see below). Images are handled as embedded
 attachments inside other documents rather than as a standalone input format.
@@ -65,9 +72,9 @@ base-only install):
    .\install.ps1 -Extras "pdf,docx,html"
    .\install.ps1 -Extras none
 
-The scripts are also attached to each
-`GitHub release <https://github.com/thomas-villani/all2md/releases>`_, so they can
-be downloaded and inspected before running. After installation, open a new terminal
+To read a script before running it, open it on GitHub:
+`install.sh <https://github.com/thomas-villani/all2md/blob/main/scripts/install.sh>`_ and
+`install.ps1 <https://github.com/thomas-villani/all2md/blob/main/scripts/install.ps1>`_. After installation, open a new terminal
 (so the updated ``PATH`` takes effect) and run ``all2md --help``.
 
 Installing with uv
@@ -103,7 +110,7 @@ Using uv with Virtual Environments
    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
    # Install all2md
-   uv pip install all2md[all]
+   uv pip install "all2md[all]"
 
 Project-based Installation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -134,10 +141,10 @@ Linux and macOS
 .. code-block:: bash
 
    # Install globally (may require sudo)
-   sudo pip install all2md[all]
+   sudo pip install "all2md[all]"
 
    # Or install for current user only (no sudo required)
-   pip install --user all2md[all]
+   pip install --user "all2md[all]"
 
    # Add user install location to PATH if needed
    echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
@@ -154,7 +161,7 @@ Linux and macOS
    python -m pipx ensurepath
 
    # Install all2md with pipx
-   pipx install all2md[all]
+   pipx install "all2md[all]"
 
    # Verify installation
    all2md --version
@@ -167,19 +174,15 @@ Linux and macOS
    curl -LsSf https://astral.sh/uv/install.sh | sh
 
    # Option 1: Install all2md globally (persistent)
-   uv tool install all2md
-   # Or with all format support:
-   uv tool install all2md --with all2md[all]
+   uv tool install "all2md[all]"
 
    # Option 2: Run without installing (ephemeral environment)
-   uv tool run all2md document.pdf
-   # Or using the shorthand:
-   uvx all2md document.pdf
+   uvx --from "all2md[all]" all2md document.pdf
 
    # Verify installation (for Option 1)
    all2md --version
 
-The ephemeral approach (``uv tool run`` / ``uvx``) creates a temporary environment for each invocation, which is useful for one-off conversions without permanent installation.
+The ephemeral approach (``uvx``) creates a temporary environment for each invocation, which is useful for one-off conversions without permanent installation. A bare ``uv tool install all2md`` or ``uvx all2md`` gets only the base install, which has no PDF or Word support; name the extras you need, as above.
 
 Windows
 ~~~~~~~
@@ -189,10 +192,10 @@ Windows
 .. code-block:: powershell
 
    # Install globally (may require admin)
-   pip install all2md[all]
+   pip install "all2md[all]"
 
    # Or install for current user only
-   pip install --user all2md[all]
+   pip install --user "all2md[all]"
 
 **Using pipx (recommended):**
 
@@ -203,7 +206,7 @@ Windows
    python -m pipx ensurepath
 
    # Install all2md with pipx
-   pipx install all2md[all]
+   pipx install "all2md[all]"
 
    # Verify installation
    all2md --version
@@ -216,19 +219,15 @@ Windows
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
    # Option 1: Install all2md globally (persistent)
-   uv tool install all2md
-   # Or with all format support:
-   uv tool install all2md --with all2md[all]
+   uv tool install "all2md[all]"
 
    # Option 2: Run without installing (ephemeral environment)
-   uv tool run all2md document.pdf
-   # Or using the shorthand:
-   uvx all2md document.pdf
+   uvx --from "all2md[all]" all2md document.pdf
 
    # Verify installation (for Option 1)
    all2md --version
 
-The ephemeral approach (``uv tool run`` / ``uvx``) creates a temporary environment for each invocation, which is useful for one-off conversions without permanent installation.
+The ephemeral approach (``uvx``) creates a temporary environment for each invocation, which is useful for one-off conversions without permanent installation. A bare ``uv tool install all2md`` or ``uvx all2md`` gets only the base install, which has no PDF or Word support; name the extras you need, as above.
 
 **Using Scoop (alternative):**
 
@@ -241,7 +240,7 @@ The ephemeral approach (``uv tool run`` / ``uvx``) creates a temporary environme
    scoop install python
 
    # Install all2md
-   pip install all2md[all]
+   pip install "all2md[all]"
 
 Why Use pipx or uv tool?
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -292,7 +291,7 @@ PDF Support
 
 .. code-block:: bash
 
-   pip install all2md[pdf]
+   pip install "all2md[pdf]"
 
 **Dependencies:** PyMuPDF
 
@@ -308,11 +307,11 @@ selected with ``OCROptions(engine=...)`` or ``--pdf-ocr-engine``:
 
    # Tesseract engine (default) — small Python wrapper, but needs the
    # Tesseract binary installed separately on your system.
-   pip install all2md[pdf,ocr]
+   pip install "all2md[pdf,ocr]"
 
    # EasyOCR engine — no system binary required. Pulls in PyTorch (a large
    # download) and fetches recognition models on first use.
-   pip install all2md[pdf,ocr-easyocr]
+   pip install "all2md[pdf,ocr-easyocr]"
 
 **Dependencies:** ``ocr`` → pytesseract, Pillow (plus the system Tesseract
 binary); ``ocr-easyocr`` → easyocr, Pillow (PyTorch is pulled in transitively).
@@ -327,7 +326,7 @@ Word Documents
 
 .. code-block:: bash
 
-   pip install all2md[docx]
+   pip install "all2md[docx]"
 
 **Dependencies:** python-docx
 
@@ -338,7 +337,7 @@ PowerPoint Presentations
 
 .. code-block:: bash
 
-   pip install all2md[pptx]
+   pip install "all2md[pptx]"
 
 **Dependencies:** python-pptx
 
@@ -349,7 +348,7 @@ HTML Documents
 
 .. code-block:: bash
 
-   pip install all2md[html]
+   pip install "all2md[html]"
 
 **Dependencies:** BeautifulSoup4, chardet, httpx
 
@@ -374,7 +373,7 @@ EPUB E-books
 
 .. code-block:: bash
 
-   pip install all2md[epub]
+   pip install "all2md[epub]"
 
 **Dependencies:** ebooklib
 
@@ -385,7 +384,7 @@ RTF Documents
 
 .. code-block:: bash
 
-   pip install all2md[rtf]
+   pip install "all2md[rtf]"
 
 **Dependencies:** pyth3, six
 
@@ -396,7 +395,7 @@ reStructuredText
 
 .. code-block:: bash
 
-   pip install all2md[rst]
+   pip install "all2md[rst]"
 
 **Dependencies:** docutils
 
@@ -407,7 +406,7 @@ Org-Mode
 
 .. code-block:: bash
 
-   pip install all2md[org]
+   pip install "all2md[org]"
 
 **Dependencies:** orgparse
 
@@ -418,7 +417,7 @@ OpenAPI/Swagger
 
 .. code-block:: bash
 
-   pip install all2md[openapi]
+   pip install "all2md[openapi]"
 
 **Dependencies:** PyYAML
 
@@ -429,7 +428,7 @@ OpenDocument Formats
 
 .. code-block:: bash
 
-   pip install all2md[odf]
+   pip install "all2md[odf]"
 
 **Dependencies:** odfpy
 
@@ -442,7 +441,7 @@ Excel Spreadsheets
 
 .. code-block:: bash
 
-   pip install all2md[xlsx]
+   pip install "all2md[xlsx]"
 
 **Dependencies:** openpyxl
 
@@ -468,7 +467,7 @@ preview/editor in a native OS window with no browser chrome. It needs the
 
 .. code-block:: bash
 
-   pip install all2md[window]
+   pip install "all2md[window]"
 
 **Dependencies:** pywebview (pulls in platform-specific webview backends)
 
@@ -483,14 +482,14 @@ Reading in the Terminal (rcat, read)
 
 .. code-block:: bash
 
-   pip install all2md[cli_extras]
+   pip install "all2md[cli_extras]"
 
 The interactive viewer, ``all2md read`` (or ``rcat -i``), needs the ``tui``
 extra, which installs `Wijjit <https://github.com/thomas-villani/wijjit>`_:
 
 .. code-block:: bash
 
-   pip install all2md[tui]
+   pip install "all2md[tui]"
 
 **Dependencies:** rich, wijjit
 
@@ -503,23 +502,23 @@ Install Multiple Formats
 .. code-block:: bash
 
    # Common document formats
-   pip install all2md[pdf,docx,html]
+   pip install "all2md[pdf,docx,html]"
 
    # Office suite formats
-   pip install all2md[pdf,docx,pptx,xlsx]
+   pip install "all2md[pdf,docx,pptx,xlsx]"
 
    # All supported formats
-   pip install all2md[all]
+   pip install "all2md[all]"
 
 All Dependencies
 ~~~~~~~~~~~~~~~~
 
-The ``all`` extra pulls in every optional runtime dependency across all
-supported formats and features:
+The ``all`` extra pulls in nearly every optional runtime dependency (the exceptions are
+listed below):
 
 .. code-block:: bash
 
-   pip install all2md[all]
+   pip install "all2md[all]"
 
 This covers PDF, the Office formats (DOCX/PPTX/XLSX), OpenDocument, web/HTML
 (including readability extraction), e-books (EPUB/FB2), RTF, reStructuredText,
@@ -527,14 +526,17 @@ Org, Outlook/MSG, wiki formats, LaTeX, OCR, document rendering, ranked search,
 Jinja templates, the MCP server, archive extraction, and the terminal viewer.
 
 **Note:** The ``eml`` and ``ipynb`` extras are not listed because these formats
-use built-in Python libraries. The ``pdf_layout`` extra is intentionally
-**excluded** from ``all`` because its dependency (``pymupdf-layout``) uses the
-Polyform Noncommercial license; install it separately with
-``pip install all2md[pdf_layout]`` if you need advanced PDF layout analysis.
-The ``ocr-easyocr`` extra is likewise **excluded** from ``all`` because it pulls
-in PyTorch (a large download); install it with ``pip install all2md[ocr-easyocr]``
-if you want the binary-free EasyOCR engine. The default Tesseract OCR engine *is*
-included in ``all``.
+use built-in Python libraries. ``all`` leaves out these extras; add any you need, as in
+``pip install "all2md[all,chm]"``:
+
+* ``pdf_layout`` (``pymupdf-layout``): its license is Polyform Noncommercial.
+* ``ocr-easyocr`` (EasyOCR): it pulls in PyTorch, a large download. The default Tesseract
+  OCR engine *is* in ``all``.
+* ``search``: ``all`` includes keyword (BM25) search, but not the ``faiss-cpu`` and
+  ``sentence-transformers`` packages that ``all2md search --vector`` needs.
+* ``chm`` (``pychm``): it needs a C compiler on some platforms.
+* ``sanitizer`` (``bleach``).
+* ``window`` (``pywebview``): native windows for ``all2md view``.
 
 Dependency Management
 ---------------------
@@ -583,13 +585,14 @@ Install missing dependencies using pip:
 .. code-block:: bash
 
    # Install all optional dependencies
-   pip install all2md[all]
+   pip install "all2md[all]"
 
    # Install dependencies for specific format
-   pip install all2md[pdf]
-   pip install all2md[docx]
+   pip install "all2md[pdf]"
+   pip install "all2md[docx]"
 
-**Note:** Installing ``all2md[all]`` will install dependencies for ALL supported formats.
+**Note:** ``all2md[all]`` installs the dependencies for nearly every format; see
+`All Dependencies`_ for the few it leaves out.
 
 Development Installation
 ------------------------
@@ -623,7 +626,7 @@ Clone and Install
    cd all2md
 
    # Install in development mode with all dependencies
-   pip install -e .[dev,all]
+   pip install -e ".[dev,all]"
 
 **Using uv (recommended for faster setup):**
 
@@ -633,18 +636,17 @@ Clone and Install
    git clone https://github.com/thomas-villani/all2md.git
    cd all2md
 
-   # Sync dependencies from pyproject.toml
-   uv sync
-   # Or sync with all optional format dependencies:
-   uv sync --all-extras
+   # Create .venv with the package, every format and the dev tools
+   uv sync --extra all --extra dev
 
 This installs:
 
-* All format dependencies
+* The format dependencies in ``all``
 * Development tools (pytest, mypy, ruff, sphinx)
 * The package in "editable" mode (changes reflect immediately)
 
-The ``uv sync`` command automatically creates a virtual environment and installs all dependencies defined in ``pyproject.toml``.
+A plain ``uv sync`` installs only the base package, without the dev tools. Avoid
+``--all-extras``: it also pulls in the noncommercial ``pymupdf-layout`` and PyTorch.
 
 Development Dependencies
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -653,7 +655,7 @@ The ``dev`` extra includes:
 
 * **pytest** (>=9.1.1), with **pytest-cov** and **pytest-xdist** - Testing framework
 * **mypy** (>=2.1.0) - Type checking
-* **ruff** (==0.17.1, pinned so every run formats alike) - Linting and formatting
+* **ruff** (pinned to one exact version so every run formats alike) - Linting and formatting
 * **bandit** (>=1.9.4) - Security linting
 * **sphinx** (>=9.0.4) and **sphinx-rtd-theme** (>=3.1.0) - Documentation build
 
@@ -680,7 +682,7 @@ Using venv (Python 3.3+)
    source all2md-env/bin/activate
 
    # Install all2md
-   pip install all2md[all]
+   pip install "all2md[all]"
 
    # Deactivate when done
    deactivate
@@ -695,7 +697,7 @@ Using conda
    conda activate all2md
 
    # Install all2md
-   pip install all2md[all]
+   pip install "all2md[all]"
 
    # Deactivate when done
    conda deactivate
@@ -710,8 +712,8 @@ Test your installation:
    # Test basic functionality
    from all2md import to_markdown
 
-   # Convert a simple text string
-   result = to_markdown("# Hello World")
+   # Convert a Markdown string
+   result = to_markdown("# Hello World", source_format="markdown")
    print(result)  # Should print: # Hello World
 
    # Check version
@@ -726,8 +728,8 @@ Command Line Test
    # Test CLI installation
    all2md --version
 
-   # Test with stdin (Ctrl+C to exit)
-   echo "# Test Document" | all2md
+   # Convert from stdin ('-'); prints "# Test Document"
+   echo "# Test Document" | all2md - --format markdown
 
 Common Installation Issues
 --------------------------
@@ -735,13 +737,16 @@ Common Installation Issues
 Missing Dependencies
 ~~~~~~~~~~~~~~~~~~~~
 
-**Error:** ``ImportError: No module named 'pymupdf'``
+**Error:** ``PDF format requires the following packages: 'pymupdf>=...'``
 
-**Solution:** Install PDF support: ``pip install all2md[pdf]``
+**Solution:** Install PDF support: ``pip install "all2md[pdf]"``
 
-**Error:** ``ImportError: No module named 'docx'``
+**Error:** ``DOCX format requires the following packages: 'python-docx>=...'``
 
-**Solution:** Install Word support: ``pip install all2md[docx]``
+**Solution:** Install Word support: ``pip install "all2md[docx]"``
+
+``all2md check-deps`` lists every format and whether its packages are installed, and
+``all2md check-deps pdf`` checks one.
 
 Python Version Issues
 ~~~~~~~~~~~~~~~~~~~~~
@@ -754,7 +759,7 @@ Python Version Issues
 
    python --version
 
-Install Python 3.11+ from https://python.org or use pyenv:
+Install Python 3.11.5 or later from https://python.org or use pyenv:
 
 .. code-block:: bash
 
@@ -778,13 +783,13 @@ Permission Errors
 
       python -m venv myenv
       source myenv/bin/activate  # On Windows: myenv\Scripts\activate
-      pip install all2md[all]
+      pip install "all2md[all]"
 
 2. Install for current user only:
 
    .. code-block:: bash
 
-      pip install --user all2md[all]
+      pip install --user "all2md[all]"
 
 Upgrade Installation
 --------------------
@@ -794,10 +799,10 @@ To upgrade to the latest version:
 .. code-block:: bash
 
    # Upgrade all2md and dependencies
-   pip install --upgrade all2md[all]
+   pip install --upgrade "all2md[all]"
 
    # Upgrade specific format dependencies
-   pip install --upgrade all2md[pdf,docx]
+   pip install --upgrade "all2md[pdf,docx]"
 
 Uninstall
 ---------
@@ -809,7 +814,7 @@ To completely remove all2md:
    pip uninstall all2md
 
    # Also remove optional dependencies if desired
-   pip uninstall pymupdf python-docx python-pptx beautifulsoup4 pandas ebooklib odfpy pyth3 httpx
+   pip uninstall pymupdf python-docx python-pptx beautifulsoup4 ebooklib odfpy pyth3 httpx
 
 System-Specific Notes
 ---------------------
@@ -818,7 +823,7 @@ Windows
 ~~~~~~~
 
 * Use Command Prompt or PowerShell
-* Python launcher: ``py -m pip install all2md[all]``
+* Python launcher: ``py -m pip install "all2md[all]"``
 * Some dependencies may require Microsoft Visual C++ Build Tools
 
 macOS
@@ -845,14 +850,22 @@ Linux
 Docker Installation
 -------------------
 
-Use all2md in a Docker container:
+The repository ships a ``Dockerfile`` for the MCP server: it runs ``all2md-mcp`` over stdio
+as a non-root user, reading and writing only ``/workspace``. Build it from a checkout:
+
+.. code-block:: bash
+
+   docker build -t all2md-mcp .
+   docker run -i --rm -v "$PWD:/workspace" all2md-mcp
+
+See :doc:`mcp` for its settings. For the command line, a minimal image:
 
 .. code-block:: dockerfile
 
-   FROM python:3.12-slim
+   FROM python:3.13-slim
 
    # Install all2md with all dependencies
-   RUN pip install all2md[all]
+   RUN pip install "all2md[all]"
 
    # Optional: Set working directory
    WORKDIR /app
