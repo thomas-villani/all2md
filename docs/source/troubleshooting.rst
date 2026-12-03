@@ -17,7 +17,7 @@ When encountering issues, try these steps first:
    .. code-block:: bash
 
       python --version
-      # Should be 3.11 or higher
+      # Should be 3.11.5 or higher
 
 2. **Verify Installation**
 
@@ -30,7 +30,7 @@ When encountering issues, try these steps first:
 
    .. code-block:: bash
 
-      echo "# Test" | all2md -
+      echo "# Test" | all2md - --format markdown
 
 4. **Enable Debug Logging**
 
@@ -108,9 +108,8 @@ Missing Dependencies
 ~~~~~~~~~~~~~~~~~~~~
 
 **Error Messages:**
-   * ``ImportError: No module named 'pymupdf'``
-   * ``ModuleNotFoundError: No module named 'docx'``
-   * ``ImportError: PyMuPDF is required for PDF processing``
+   * ``PDF format requires the following packages: 'pymupdf>=...'``
+   * ``DOCX format requires the following packages: 'python-docx>=...'``
 
 **Problem:**
    Format-specific dependencies are not installed.
@@ -120,19 +119,20 @@ Missing Dependencies
 .. code-block:: bash
 
    # For PDF support
-   pip install all2md[pdf]
+   pip install "all2md[pdf]"
 
    # For Word documents
-   pip install all2md[docx]
+   pip install "all2md[docx]"
 
    # For PowerPoint
-   pip install all2md[pptx]
+   pip install "all2md[pptx]"
 
    # For all formats
-   pip install all2md[all]
+   pip install "all2md[all]"
 
-   # Check what's installed
-   pip list | grep -E "(all2md|pymupdf|docx|pptx|beautifulsoup4)"
+   # Check what's installed, for every format or one
+   all2md check-deps
+   all2md check-deps pdf
 
 Python Version Issues
 ~~~~~~~~~~~~~~~~~~~~~
@@ -190,7 +190,7 @@ Virtual Environment Issues
    source all2md_env/bin/activate
 
    # Install all2md
-   pip install all2md[all]
+   pip install "all2md[all]"
 
    # Verify installation
    which all2md
@@ -262,7 +262,7 @@ Corrupted or Invalid Files
    all2md document.pdf --format pdf --log-level DEBUG
 
    # For text encoding issues
-   all2md document.txt --format txt --log-level DEBUG
+   all2md document.txt --format plaintext --log-level DEBUG
 
 Format-Specific Issues
 ----------------------
@@ -281,6 +281,17 @@ PDF Problems
   * Font embedding issues
 
 *Solutions:*
+
+A scanned PDF has no text to extract, only pictures of it, and all2md warns
+"PDF produced almost no text ... OCR is disabled". Turn OCR on (it needs the ``ocr`` extra
+and Tesseract):
+
+.. code-block:: bash
+
+   all2md scan.pdf --pdf-ocr-enabled
+
+``all2md report document.pdf`` prints a quality card for a conversion, including how many
+pages needed OCR.
 
 .. code-block:: python
 
@@ -321,10 +332,6 @@ PDF Problems
 
    # CLI equivalent
    all2md document.pdf --pdf-no-enable-table-fallback-detection  # To disable fallback
-
-.. note::
-
-   Prior to v1.0.6, PyMuPDF could detect table regions that contained no cells, causing a conversion crash. This has been fixed — empty tables are now skipped gracefully.
 
 **Column Layout Problems**
 
@@ -378,6 +385,9 @@ Word Document Issues
 
 *Problem:* Images missing or not extracted.
 
+The command line leaves images out by default and says so on stderr, for example
+"1 image was dropped, use ``--attachment-mode base64`` to include." Choose how to keep them:
+
 *Solutions:*
 
 .. code-block:: python
@@ -421,12 +431,14 @@ HTML Issues
 
    # Or use security presets for quick configuration
    all2md webpage.html --strict-html-sanitize  # Maximum sanitization, blocks all fetching
-   all2md webpage.html --safe-mode             # Balanced security with HTTPS-only
    all2md webpage.html --paranoid-mode         # Maximum security with 5MB limits
 
 .. note::
 
-   **Security Presets:** The new ``--strict-html-sanitize``, ``--safe-mode``, and ``--paranoid-mode`` flags provide pre-configured security settings for common scenarios. These are especially useful when processing untrusted HTML content. See :doc:`cli` for details.
+   **Security Presets:** ``--strict-html-sanitize`` and ``--paranoid-mode`` are the presets
+   for untrusted HTML. ``--safe-mode`` is not: it strips dangerous elements but *turns on*
+   fetching remote images over HTTPS, which is off by default. Flags you give alongside a
+   preset override its values. See :doc:`cli` for details.
 
 **Relative Links Broken**
 
@@ -470,18 +482,20 @@ Email Processing Issues
 
 *Problem:* Reply chains not handled correctly.
 
+Since 1.20 a reply chain becomes a thread: one ``##`` section per message, oldest first,
+read from the HTML body when the email has one. ``--eml-sort-order desc`` puts the newest
+first, ``--eml-collapse-boilerplate`` folds repeated signatures and disclaimers, and
+``--eml-no-include-html-parts`` reads the plain-text body instead. See
+:ref:`upgrading-to-1-19-and-1-20`.
+
 *Solutions:*
 
 .. code-block:: python
 
    from all2md.options import EmlOptions
 
-   # Adjust thread processing
-   options = EmlOptions(
-       preserve_thread_structure=True,
-       detect_reply_separators=True,
-       clean_quotes=True
-   )
+   # Newest message first, with repeated signatures collapsed
+   options = EmlOptions(sort_order="desc", collapse_boilerplate=True)
 
    # Or disable for simple conversion
    options = EmlOptions(
@@ -540,9 +554,9 @@ Memory Issues
 
    # Process in smaller chunks
    total_pages = 100  # Example total
-   for i in range(0, total_pages, 10):
-       page_chunk = list(range(i, min(i + 10, total_pages)))
-       options = PdfOptions(pages=page_chunk)
+   for first in range(1, total_pages + 1, 10):  # pages are numbered from 1
+       last = min(first + 9, total_pages)
+       options = PdfOptions(pages=f"{first}-{last}")
        chunk_markdown = to_markdown('large.pdf', parser_options=options)
        # Process chunk_markdown
 
@@ -552,8 +566,8 @@ Memory Issues
 .. code-block:: bash
 
    # CLI: Process specific page ranges
-   all2md large.pdf --pdf-pages "1,2,3,4,5,6,7,8,9,10" --out chunk1.md
-   all2md large.pdf --pdf-pages "11,12,13,14,15,16,17,18,19,20" --out chunk2.md
+   all2md large.pdf --pdf-pages "1-10" --out chunk1.md
+   all2md large.pdf --pdf-pages "11-20" --out chunk2.md
 
 Command Line Issues
 -------------------
@@ -618,7 +632,7 @@ Stdin/Pipe Issues
    cat unknown_file | all2md - --format pdf
 
    # Check pipe status
-   echo "# Test" | all2md - --log-level DEBUG
+   echo "# Test" | all2md - --format markdown --log-level DEBUG
 
 Advanced Debugging
 ------------------
@@ -651,7 +665,7 @@ Check File Format Detection
    from all2md import to_markdown
 
    # Force different formats to test detection
-   for fmt in ['auto', 'pdf', 'txt']:
+   for fmt in ['auto', 'pdf', 'plaintext']:
        try:
            result = to_markdown('mysterious_file', source_format=fmt)
            print(f"Format {fmt}: Success ({len(result)} chars)")
@@ -716,7 +730,7 @@ Before Reporting
 
 3. **Check existing issues**
 
-   Search https://github.com/thomas.villani/all2md/issues
+   Search https://github.com/thomas-villani/all2md/issues
 
 4. **Gather information**
 
@@ -750,7 +764,7 @@ Include in your issue report:
    Title: PDF table detection fails for merged cells
 
    Environment:
-   - all2md version: 0.1.0
+   - all2md version: 1.20.0
    - Python version: 3.12.0
    - OS: Ubuntu 22.04
 
@@ -770,7 +784,7 @@ Include in your issue report:
 Community Resources
 ~~~~~~~~~~~~~~~~~~~
 
-* **GitHub Issues**: https://github.com/thomas.villani/all2md/issues
+* **GitHub Issues**: https://github.com/thomas-villani/all2md/issues
 * **Documentation**: https://all2md.readthedocs.io/
 * **Stack Overflow**: Tag questions with ``all2md``
 

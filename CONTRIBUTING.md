@@ -695,7 +695,7 @@ yourformat = "all2md.parsers.yourformat:CONVERTER_METADATA"
 
 - Check existing issues on GitHub
 - Read the documentation at [docs/source/](docs/source/)
-- Ask questions in GitHub Discussions
+- Ask questions in a GitHub issue
 - Review the architecture guide in `docs/source/architecture.rst`
 
 ## Code of Conduct

@@ -3,6 +3,6 @@ contact_links:
   - name: Documentation
     url: https://all2md.readthedocs.io/
     about: Browse the full docs, format reference, and examples before filing.
-  - name: Question or usage help
-    url: https://github.com/thomas-villani/all2md/discussions
-    about: Ask how-to questions and share ideas in Discussions.
+  - name: Troubleshooting
+    url: https://all2md.readthedocs.io/en/latest/troubleshooting.html
+    about: Common problems and their fixes, including what changed in 1.19 and 1.20.
