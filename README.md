@@ -95,10 +95,14 @@ Any supported format to Markdown, and Markdown back to DOCX, PDF, PPTX, HTML, EP
 ```bash
 all2md report.pdf > report.md                     # to Markdown on stdout
 all2md answer.md --out answer.docx                # Markdown (an LLM's output, say) to Word
-all2md ./inbox -r --output-dir ./markdown -p 4    # a whole tree, four at a time
+all2md answer.md --out answer.docx --template-docx house.docx   # ...in your house style
+all2md contract.pdf --out contract.docx           # PDF to Word, footnotes and page setup kept
+all2md ./inbox -r --output-dir ./markdown --preserve-structure -p 4   # a whole tree, four at a time
 all2md ./inbox -r --output-dir ./markdown --watch # keep converting as files arrive
 all2md scan.pdf --pdf-ocr-enabled                 # scanned pages, through OCR
 ```
+
+Local images in the Markdown are left out of Word, PDF and other output unless you allow them with `--docx-renderer-local-files-allow-local-files` (or the same flag for the other format), so a document can't read files you didn't mean to share.
 
 Every option of every converter is a CLI flag (`all2md --help`) or a key in a config file (`all2md config generate`). Every file command reads stdin and writes stdout with `-`, so all2md slots into pipelines. Word documents come out as Word shows them: tracked changes resolved by policy, comments with their anchors, footnotes, field results, merged cells, and the list numbers Word actually prints.
 
@@ -118,9 +122,9 @@ doc = to_ast("report.docx")          # a typed document tree
 html = from_ast(doc, target_format="html")
 ```
 
-The core has no dependencies; each format's extra pulls in only what that format needs. Options are typed dataclasses (`PdfOptions`, `DocxOptions`, …) or plain keyword arguments, and AST transforms (`remove-images`, `heading-offset`, your own) slot in between parsing and rendering. New formats and transforms plug in through entry points.
+The core needs four small pure-Python packages; each format's extra pulls in only what that format needs. Options are typed dataclasses (`PdfOptions`, `DocxOptions`, …) or plain keyword arguments, and AST transforms (`remove-images`, `heading-offset`, your own) slot in between parsing and rendering. New formats and transforms plug in through entry points.
 
-If you are an LLM with a coding environment, `all2md llm-help` prints usage guidance written for you, and `all2md install-skills` installs it as a skill for Claude Code, Cursor and others.
+If you are an LLM with a coding environment, `all2md llm-help` prints usage guidance written for you, and `all2md install-skills` installs it as an agent skill (in `./.agents/skills` or `~/.agents/skills`; for Claude Code, add `--target ~/.claude/skills`).
 
 See the [Python API guide](https://all2md.readthedocs.io/en/latest/python_api.html), the [AST guide](https://all2md.readthedocs.io/en/latest/ast_guide.html), and [examples/python](https://github.com/thomas-villani/all2md/tree/main/examples/python).
 
@@ -176,15 +180,15 @@ The server is in the [MCP Registry](https://registry.modelcontextprotocol.io/) a
   "mcpServers": {
     "all2md": {
       "command": "uvx",
-      "args": ["--from", "all2md[all]", "all2md-mcp", "--temp", "--enable-from-md"]
+      "args": ["--from", "all2md[all]", "all2md-mcp", "--read-dirs", "/path/to/Documents"]
     }
   }
 }
 ```
 
-or install it with `uv tool install "all2md[mcp]"` and use `"command": "all2md-mcp"`. The `[mcp]` extra covers PDF, Word, PowerPoint, Excel, HTML, EPUB, ODF and reStructuredText; use `[all]` for everything.
+or install it with `uv tool install "all2md[mcp]"` and use `"command": "all2md-mcp"`. The `[mcp]` extra covers PDF, Word, PowerPoint, Excel, HTML, EPUB, ODF and reStructuredText; use `[all]` for nearly everything.
 
-**Tools:** `read_document_as_markdown`, `save_document_from_markdown`, `edit_document`, plus the read-only `search_documents`, `diff_documents` and `get_document_outline`.
+**Tools:** the read-only `read_document_as_markdown`, `list_workspace_files`, `search_documents`, `diff_documents` and `get_document_outline`, plus two that write and are off unless you turn them on: `save_document_from_markdown` (`--enable-from-md`) and `edit_document` (`--enable-doc-edit`).
 
 See the [MCP documentation](https://all2md.readthedocs.io/en/latest/mcp.html) for the options and the security model.
 
@@ -198,6 +202,7 @@ all2md's conversion quality is measured against independent ground truth, not as
 
 - **Born-digital PDFs:** publisher PDFs from PubMed Central, scored against the JATS XML deposited beside them.
 - **Scanned pages:** 981 OmniDocBench pages against human annotation, for the OCR path.
+- **PDF to Word:** 755 Word documents saved as PDF by Word, converted back and compared with the originals. 86% of their footnotes come through, against 61% for Word's own PDF import.
 - **Round trips:** Markdown → format → Markdown must hold fidelity 100 for this repository's own docs, on every pull request.
 
 Against other converters, on a sealed holdout of 103 PubMed Central articles scored with the same instruments (reading of 2026-08-29):
@@ -237,8 +242,8 @@ It fails rather than passing quietly when no files match, no threshold is set, o
 - **Web & markup:** HTML, MHTML, Markdown, reStructuredText, AsciiDoc, Org-Mode, LaTeX, MediaWiki, Textile, DokuWiki, BBCode, man pages
 - **Data & spreadsheets:** XLSX, ODS, CSV/TSV, JSON, YAML, TOML, INI, OpenAPI/Swagger
 - **Email:** EML, MBOX, Outlook (MSG/PST/OST), Evernote (ENEX)
-- **Notebooks & code:** Jupyter, plus nearly 200 source-code and config file types
-- **Archives:** ZIP, TAR, 7Z, RAR and more; `.gz`, `.bz2` and `.xz` convert as the file they hold
+- **Notebooks & code:** Jupyter, plus 110+ source-code and config file types
+- **Archives:** ZIP and TAR, with 7Z and RAR through the `archive` extra; `.gz`, `.bz2` and `.xz` convert as the file they hold
 - **Custom output:** any text format through Jinja2 templates
 
 <details>
@@ -246,6 +251,7 @@ It fails rather than passing quietly when no files match, no threshold is set, o
 
 | Format                        | File Extensions                               | Input (Parse) | Output (Render) | Dependencies Extra |
 | ----------------------------- | --------------------------------------------- | :-----------: | :-------------: | ------------------ |
+| **Markdown**                  | `.md`, `.markdown`                            |       ✅       |        ✅      | (built-in)         |
 | **PDF**                       | `.pdf`                                        |       ✅       |        ✅      | `pdf`, `pdf_render`|
 | **Word Document**             | `.docx`                                       |       ✅       |        ✅      | `docx`             |
 | **Word 97-2003 Document**     | `.doc`, `.dot`                                |       ✅       |       (N/A)    | (built-in)         |
@@ -271,7 +277,7 @@ It fails rather than passing quietly when no files match, no threshold is set, o
 | **reStructuredText**          | `.rst`                                        |       ✅       |        ✅      | `rst`              |
 | **Org-Mode**                  | `.org`                                        |       ✅       |        ✅      | `org`              |
 | **MediaWiki**                 | `.wiki`, `.mw`                                |       ✅       |        ✅      | `wiki`             |
-| **Textile**                   | `.textile`                                    |       ✅       |        ✅      | (built-in)         |
+| **Textile**                   | `.textile`                                    |       ✅       |        ✅      | `textile`          |
 | **BBCode**                    | `.bbcode`, `.bb`                              |       ✅       |       (N/A)    | (built-in)         |
 | **DokuWiki**                  | `.doku`, `.dokuwiki`                          |       ✅       |        ✅      | (built-in)         |
 | **Man Page (man(7))**         | `.1` to `.9`, `.man`                          |       ✅       |        ✅      | (built-in)         |
@@ -283,11 +289,11 @@ It fails rather than passing quietly when no files match, no threshold is set, o
 | **INI / Config**              | `.ini`, `.cfg`, `.conf`                       |       ✅       |        ✅      | (built-in)         |
 | **OpenAPI/Swagger**           | `.yaml`, `.yml`, `.json`                      |       ✅       |       (N/A)    | `openapi`          |
 | **Plain Text**                | `.txt`, `.text`                               |       ✅       |        ✅      | (built-in)         |
-| **Source Code**               | nearly 200 extensions (`.py`, `.js`, etc.)    |       ✅       |       (N/A)    | (built-in)         |
-| **Archive Formats**           | `.tar`, `.tgz`, `.7z`, `.rar`, etc.           |       ✅       |       (N/A)    | (built-in)         |
+| **Source Code**               | 110+ extensions (`.py`, `.js`, etc.)          |       ✅       |       (N/A)    | (built-in)         |
+| **Archive Formats**           | `.tar`, `.tgz`; `.7z`, `.rar`                 |       ✅       |       (N/A)    | (built-in); `archive` for 7Z/RAR |
 | **Single Compressed File**    | `.gz`, `.bz2`, `.xz` (e.g. `ls.1.gz`)         |       ✅       |       (N/A)    | (built-in)         |
 | **ZIP Archive**               | `.zip`                                        |       ✅       |       (N/A)    | (built-in)         |
-| **Jinja2 Templates (Custom)** | User-defined (`.jinja2`, `.j2`)               |       ❌       |        ✅      | `jinja2`           |
+| **Jinja2 Templates (Custom)** | User-defined (`.jinja2`, `.j2`)               |       ❌       |        ✅      | `templates`        |
 
 Run `all2md list-formats` to see what your install supports, or browse the [formats documentation](https://all2md.readthedocs.io/en/latest/formats.html).
 

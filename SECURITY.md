@@ -8,7 +8,12 @@ We take the security of all2md seriously. If you believe you've found a security
 
 **Please do not report security vulnerabilities through public GitHub issues.**
 
-Instead, please report them via email to:
+Instead, report them privately through GitHub: on the repository's
+[Security tab](https://github.com/thomas-villani/all2md/security), choose
+**Report a vulnerability**. The report stays private, and the advisory and fix are prepared
+there with you.
+
+If you can't use GitHub, email:
 - **Email**: thomas.villani@njii.com
 - **Subject**: [all2md Security] Brief description of the issue
 
@@ -88,8 +93,8 @@ all2md implements several security measures to protect against common vulnerabil
 ### 6. File System Security
 
 - **Temporary File Handling**: Secure temporary file creation and cleanup
-- **Permission Validation**: Checks file permissions before operations
-- **Symlink Detection**: Optionally prevents following symbolic links
+- **Symlinks Resolved Before Checks**: Paths are resolved, symlinks included, before an
+  allowlist is checked, so a link can't lead outside an allowed folder
 - **No Arbitrary Code Execution**: Does not execute code from parsed documents
 - **Local Files Off by Default**: A document cannot make all2md read other files from your
   disk. HTML input reads local files only under `local_files`; since 1.19 the same applies
@@ -104,19 +109,26 @@ When using all2md, follow these best practices:
 ### 1. Input Validation
 
 ```python
-from all2md import to_markdown
-from all2md.utils.security import resolve_file_url_to_path, validate_local_file_access
+from pathlib import Path
 
-# Decide explicitly whether a user-supplied file:// URL may be read
-if not validate_local_file_access(
-    user_provided_url,
+from all2md import to_markdown
+from all2md.utils.security import validate_local_path
+
+# Read a user-named file only if it is inside the upload folder
+path = Path(user_provided_path).resolve()
+if not validate_local_path(
+    path,
     allow_local_files=True,
     local_file_allowlist=["/srv/uploads"],
+    allow_cwd_files=False,  # the default (True) also allows anything under the current folder
 ):
-    raise PermissionError(user_provided_url)
+    raise PermissionError(path)
 
-markdown = to_markdown(resolve_file_url_to_path(user_provided_url))
+markdown = to_markdown(path)
 ```
+
+`validate_local_file_access` checks `file://` URLs only: it returns `True` for anything
+else, so don't use it to screen plain paths.
 
 When you write attachments out, validate the destination the same way:
 
@@ -180,8 +192,7 @@ format (`.zip`, `.docx`, `.pptx`, `.xlsx`, `.epub`). To tighten the thresholds,
 or to screen an archive before handing it over, call the validator directly:
 
 ```python
-from all2md import to_markdown
-from all2md.options.archive import ArchiveOptions
+from all2md import ZipOptions, to_markdown
 from all2md.utils.security import validate_zip_archive
 
 # Raises ZipFileSecurityError if the archive looks like a bomb
@@ -193,7 +204,7 @@ validate_zip_archive(
 )
 
 # Limit how far nested archives are followed
-opts = ArchiveOptions(max_depth=2)
+opts = ZipOptions(max_depth=2)  # ArchiveOptions for .tar, .7z and .rar
 markdown = to_markdown('archive.zip', parser_options=opts)
 ```
 
@@ -270,7 +281,7 @@ We encourage security researchers to review all2md. If you're conducting securit
 ## Contact
 
 For security-related questions that are not vulnerabilities:
-- Open a [GitHub Discussion](https://github.com/thomas-villani/all2md/discussions) with the "Security" label
+- Open a [GitHub Issue](https://github.com/thomas-villani/all2md/issues)
 - Email thomas.villani@njii.com with "[all2md Security]" in the subject
 
 For general issues and feature requests:
