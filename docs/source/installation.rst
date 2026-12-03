@@ -646,7 +646,7 @@ This installs:
 * The package in "editable" mode (changes reflect immediately)
 
 A plain ``uv sync`` installs only the base package, without the dev tools. Avoid
-``--all-extras``: it also pulls in the noncommercial ``pymupdf-layout`` and PyTorch.
+``uv sync --all-extras``: it also pulls in the noncommercial ``pymupdf-layout`` and PyTorch.
 
 Development Dependencies
 ~~~~~~~~~~~~~~~~~~~~~~~~
