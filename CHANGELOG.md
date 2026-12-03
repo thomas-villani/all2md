@@ -7,6 +7,344 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-02
+
+### Added
+
+- **The CLI says when it leaves images out.** Images stay off by default (secure by default), so a
+  document's pictures used to vanish without a word. A conversion that drops any now prints
+  "N images were dropped, use `--attachment-mode base64` to include." on stderr. Typing any
+  `--attachment-mode` (or a format's own) is a choice and silences it.
+- **`--eml-collapse-boilerplate` shows a long paragraph that repeats across messages only
+  once**, such as the confidentiality notice a mail server appends to every reply. Off by
+  default; only paragraphs of at least 120 characters (not counting spaces) with the same
+  text are dropped, and the first copy stays. The mbox and Outlook parsers have it too
+  (`--mbox-collapse-boilerplate`, `--outlook-collapse-boilerplate`).
+- **A `Dockerfile` for the MCP server, and a `glama.json` claiming the Glama listing.**
+  The image builds `all2md-mcp` from the checkout with `uv sync --frozen --extra mcp`,
+  runs as a non-root user, and serves stdio from `/workspace`, which is the default
+  read/write allowlist; mount the folder the server should see there. `glama.json`
+  names the maintainer so the [Glama](https://glama.ai/mcp/servers) listing can be
+  claimed and run from the image. The image is not published to a registry.
+- **PDF footnotes become real footnotes.** A page's notes below Word's short separator rule
+  (at the left margin, low on the page, set smaller than the body, each opened by a small or
+  raised label) now become footnote definitions, and the raised numbers in the text that
+  match them become footnote references, so Markdown gets `[^1]` and Word gets real
+  footnotes. Before, the note text stayed at the foot of each page in the body, and each
+  reference number was glued to the word before it ("Rules1"). A note continued onto the
+  next page is joined to its start. Text under a short rule that carries no labels (a
+  signature line) is left alone. On 755 Word documents made into PDFs by Word, 86% of the
+  footnotes come through, against 61% for Word's own PDF import. Turn it off with
+  `--no-detect-footnotes` (`PdfOptions.detect_footnotes`).
+
+### Changed
+
+- PDF → Word: a bold run-in title (`**5. Indemnification.** The Company shall ...`) now runs on into its text on the same line, as the PDF set it, instead of standing on a line of its own. The title stays a heading in Word's navigation pane and table of contents: the DOCX renderer writes it with Word's style separator (a hidden paragraph mark) and gives back the stop the PDF parser cut from the title. Markdown output is unchanged.
+- **An `.eml` reply chain is read from its HTML body when it has one**, so a signature or
+  notice stays with the message it belongs to. The plain-text body loses the quote
+  nesting, and everything after the innermost quote piled up under the oldest message.
+  Messages read this way keep their formatting (bold, lists, links). An email with no
+  quoted messages still uses its plain text, and so does a chain whose HTML shows fewer
+  messages than its plain text; `--eml-no-include-html-parts` turns the HTML path off.
+- PDF: a bold title run into its paragraph's text becomes a heading only when it numbers a section ("Section 5.", "Article III", "8.1 Term."); a bold lead-in with no number, or with a list's "1." or "(b)", stays in bold at the head of its paragraph, as Word sets a body paragraph or a numbered list item.
+- **A PDF's running header and footer leave the body.** Word prints a document's header
+  and footer on every page, and the converter read them as body paragraphs: the header
+  above page 1's title, a footer and the next header between every two pages of text.
+  A line repeated at the same place in the outer tenth of the page on two or more pages,
+  clear of where the body starts, with nothing between it and the page edge and outside
+  any table, is now taken out of the body and kept in the document metadata as
+  `page_header` / `page_footer`. Other distinct running lines (an even page's running
+  head beside an odd page's) are kept in `page_header_alternates` /
+  `page_footer_alternates`. A page number that steps with the page becomes `{page}` and
+  the page count `{pages}`, so `Lease, page 3` is kept as `Lease, page {page}`; when
+  the numbering starts somewhere other than 1, `page_number_start` records where. A
+  single-page PDF is never searched. `extract_running_headers_footers=False`
+  (`--pdf-no-extract-running-headers-footers`) restores the old output;
+  `trim_headers_footers` and `auto_trim_headers_footers` still delete margin text instead.
+- **PDF → Word writes a real header and footer.** The DOCX renderer turns `page_header`
+  and `page_footer` metadata into the document's Word header and footer, `{page}` and
+  `{pages}` as live `PAGE` and `NUMPAGES` fields, and starts the page numbering at
+  `page_number_start`.
+- all2md now requires Python 3.11.5 or later (was 3.11). Every Soup Sieve release that fixes its four 2026 denial-of-service advisories (GHSA-4j63-6c4x-wfg4, GHSA-mmhr-3c5m-f64f, GHSA-7g44-g9rc-x53w, GHSA-6655-6qjp-jx7x) needs 3.11.5, and the locked development environment moves to Soup Sieve 4.1.1. all2md uses CSS selectors only for the HTML renderer's `template_selector` and `toc_selector`, applied to the caller's own template, so converting an untrusted document never reached the affected code.
+
+### Fixed
+
+- **HTML `http:` links are kept.** With the default `require_https=True`, the HTML parser
+  emptied the target of every `http:` and `ftp:` link it wrote to the output
+  (`[old link]()`) and logged a warning for each one. `require_https` governs what the
+  converter *fetches*, and a link in the output fetches nothing, so it no longer applies
+  to links. Dangerous schemes such as `javascript:`, `data:` and `vbscript:` are still
+  removed (#685).
+- **Chunks packed to `max_tokens` no longer overshoot it.** With tiktoken, the `semantic`
+  (token) and `sentence` strategies could emit a chunk one token over the limit ("Chunk 62
+  exceeds max_tokens (257 > 256)"), which was then re-split by character, cutting a word
+  and leaving a fragment chunk behind. The sentence, paragraph, line and section chunkers
+  now check the real count of each candidate span (separators included) rather than a sum
+  of each unit's own count, and the token chunker shrinks a window whose re-sliced text
+  counts over the limit (#686).
+- **PDF section headings set in bold at the body size are now headings.** Contracts, and
+  EDGAR filings in particular, set their section headings in bold at the size of the text
+  (`ARTICLE 5 INDEMNIFICATION`, `9.1 Notices`), so the font-size rules could not admit
+  them: 120 contracts from CUAD produced 11 headings between them, and a bold title often
+  ran into the paragraph below it. A paragraph is now cut where the weight changes, and
+  a short paragraph set all in bold (at most two lines and twelve words) becomes a
+  heading ranked under any heading admitted by size. It does not when it reads as prose,
+  or when it is a caption or figure label (`Table 1`, `E E E E`), a contents-page entry
+  or column (`Page`, a dot leader), a running head with its page number, or a bullet; with
+  layout analysis on, lines the model places in a figure, list, table, caption or page
+  header are left alone. `header_use_font_weight=False` turns it off. Run-in headings
+  (`**5. Indemnification.** The Company shall ...`) are not split yet.
+- On the PMC born-digital dev corpus with layout analysis off, section-heading recall rises
+  from 23.4% to 38.4% and precision from 51.9% to 54.7%, with no heading lost; block
+  structure rises 0.0162 with layout analysis off and moves -0.0005 with it on, and text,
+  reading order and tables do not move.
+- **PDF run-in section titles are split from their text.** Contracts often set a clause's
+  title in bold at the head of its first line and run the text on after it
+  (`**5. Indemnification.** The Company shall ...`, `8.1 **Term**. This Agreement ...`),
+  so no line was all bold and the clause stayed one paragraph with a bold opening. The
+  title now becomes a heading, ranked with the bold titles set on their own line, and the
+  text after it a paragraph. A title must end in `.` or `:` (or carry its own number,
+  `**9.6 Expiration** Upon ...`), be followed by a sentence, and pass the bold-title
+  checks; defined terms (`**"Affiliate"** means`), notes (`**Note:**`), attestations
+  (`**IN WITNESS WHEREOF,**`), an article's front-matter fields (`**Received:**`,
+  `**Citation:**`, contributor roles), caption labels, a reference entry's bold author,
+  bold sentences and drop caps are left alone. A line that
+  opens in bold after a sentence ends now starts a new paragraph, so one clause no longer
+  runs into the next. Bold titles also lose a closing `.` or `:` (`3. COMPENSATION.`
+  becomes `3. COMPENSATION`), and a blank line set in the regular weight above a bold
+  title no longer keeps it from being one. `header_use_font_weight=False` turns this off.
+- On 120 CUAD contracts the run-in rule adds 285 clause headings across 21 contracts; a
+  hand sample of 50 found all 50 real. On the PMC born-digital dev corpus with layout
+  analysis off, section-heading recall rises from 38.4% to 41.5% with no heading lost
+  (precision 54.7% to 54.2%); block structure rises 0.0025 with layout analysis off and
+  0.0027 with it on, and text, reading order and tables do not move.
+- **An `.eml` reply chain reads as a thread: oldest message first, each under a heading
+  naming its sender and date.** Messages were sorted by date, but most quoted messages
+  had none (an `On <date>, <name> wrote:` line stayed in the body as text, and Gmail's Maps
+  links inside an Outlook `Sent:` line hid the date), so they sorted to the top in
+  reverse. Messages are now ordered by their place in the chain, which is right even
+  without dates; `--eml-sort-order desc` puts the newest first and is no longer an
+  advanced option. Each message gets an H2 such as `Dana Reyes — 11/30/26 16:50`, read
+  from the quoted header block or the `wrote:` line, and the thread's subject is the H1
+  once, without `RE:` (a message's own subject is shown only when it differs).
+- **A 12-hour time in an email date keeps its PM.** `Sunday, November 29, 2026 1:00 PM`
+  was read as 01:00, because Python's RFC 2822 parser ignores AM/PM. The `.eml`, mbox
+  and Outlook parsers all read dates through the fixed helper.
+- **A plain-text email body loses the links its mail client wrote out.** Outlook prints
+  `a@b.com<mailto:a@b.com>` and `555-0100<tel:...>`, and Gmail links every word of a
+  street address to Google Maps, which filled signatures with lines over 1,000
+  characters long. These are removed, `google.com/url?q=` redirects are unwrapped, and
+  a link with its own text (`notes<https://...>`) is kept.
+- **Gmail's hidden preview line no longer appears as an extra message**, and the
+  `-----Original Message-----` and underscore separator lines no longer end the
+  previous message.
+- **The space between two inline HTML elements is kept.** `<b>a</b> <i>b</i>` became
+  `**a**_b_`: text that was only whitespace was dropped wherever it stood, so words in
+  neighboring `<span>`, `<b>`, `<i>` or `<a>` elements ran together. Whitespace beside a
+  block, a line break or the edge of its parent is still dropped.
+- **An HTML list placed directly inside another list is no longer dropped.** Word and
+  Outlook write sub-bullets as `<ol><li>...</li><ul>...</ul></ol>`, with the inner list
+  beside the items instead of in one. The parser read only the `<li>` children, so the
+  sub-bullets vanished without a warning; they now belong to the item before them, as
+  browsers show them.
+- **`--math unicode` names `\gcd`, `\lcm`, `\deg`, `\det`, `\ker` and the other named
+  functions, and writes `\bmod`, `\mod` and `\pod`.** pylatexenc, which supplies the
+  symbols, knows only some of LaTeX's named functions, so `\gcd(a,b)` reached the terminal
+  as written; `\arg`, `\dim`, `\hom`, `\ker`, `\lg`, `\Pr`, `\cot`, `\sec` and `\csc` did
+  too. The terminal renderer now names all of them itself, with the table the DOCX
+  equation writer already used, which gains `lcm` (not LaTeX's, but defined so often that
+  a formula using it means the function). `a \bmod n` is `a mod n`, `\mod{n}` is `mod n`
+  and `\pod{n}` is `(n)`, beside the `(mod n)` that `\pmod` already gave; the DOCX writer
+  makes the same three upright `mod` runs instead of writing the macro as text.
+- **A subscript containing words keeps its `_`.** The space inside `\text{ prime}` was
+  squeezed out with the math spaces, so `\prod_{p \text{ prime}}` read as `∏ₚₚᵣᵢₘₑ`; it is
+  now `∏_(p prime)`, as `\sum_{i \in S}` is `∑_(i ∈ S)`. A single word still drops to
+  subscript letters (`x_{\text{max}}` is `xₘₐₓ`).
+- **`--math unicode` no longer drops or misplaces parts of a formula.**
+  `\displaystyle` took the next symbol as its argument and deleted it, so
+  `\displaystyle \sum_k a_k` lost its `∑`. A script inside a script that Unicode cannot
+  raise went bare, so `2^{2^n}` read as `(2²)ⁿ`; it is now `2^(2ⁿ)`, and two symbols
+  (`e^{i\pi}`) take parentheses too. `\overbrace{a+b}^{n}` put the label on `b` alone and
+  is now `(a+b ⏞ n)`; `\boxed{x = 2}` is `⟦x = 2⟧`, no longer the Iverson bracket
+  `[x = 2]`; `\operatorname*` no longer leaks its star, and `\not\equiv b` keeps its
+  space.
+- **Macros `--math unicode` left as LaTeX are now written out.** The logic symbols
+  (`\implies`, `\iff`, `\land`, `\lor`, `\neg`, `\bot`, `\models`), `\|`, `\ne`, `\Re`,
+  `\Im`, `\qed` and some forty more that pylatexenc does not name; the DOCX equation
+  writer takes the same table, so Word no longer gets them as text either.
+  `\stackrel`, `\overset` and `\underset` become a script (`=ᵈᵉᶠ`, `arg maxₓ`), as do the
+  labels of `\xrightarrow` and its kin; `\substack` rows share one script
+  (`∑_(p ≤ x; p ≡ 1 mod 4)`); `{a \over b}` and `{n \choose k}` are a fraction and a
+  binomial. `\color`, `\colorbox`, `\phantom`, `\hspace`, `\hline` and the struts are
+  shown as what they leave behind, and `\cancel` strikes its argument through.
+- **`--math unicode` reads closer to typeset math.** `\mathbf`, `\boldsymbol` and `\bm`
+  use Unicode's mathematical bold letters (`𝐯`, `𝜶`) and `\mathbb{1}` is `𝟙`, as
+  `\mathbb{R}` already was `ℝ`. A differential or a factorial is one term in a fraction
+  (`∂²f/∂x∂y`, `d²y/dx²`, `xⁿ/n!`, not `(∂ x ∂ y)` or `(n!)`). `45^\circ` is `45°`,
+  `A^\top` is `Aᵀ` and `x^\prime` is `x′`. No space is left inside `⟨x, y⟩`, `⌊x⌋`,
+  `\left\| x \right\|` or `\lvert y \rvert`, and the space `\text{ if }` keeps replaces
+  the math space beside it instead of doubling it (`if x`, not `if  x`), so a `\quad`
+  is two spaces.
+- **PDF paragraphs no longer run into their neighbors when a document sets no space between
+  them.** Many Word documents mark a paragraph's end only with an empty line, a bullet, or a
+  line that stops short, and the text on either side used to run together into a single
+  paragraph. An empty line (or a bullet whose glyph extracts as a space) now ends the paragraph.
+  So does a line that stopped early enough for the next line's first word to have fitted after
+  it, since Word only wraps when the next word does not fit. On 755 Word documents from
+  elsewhere, made into PDFs by Word, the share of paragraphs kept whole rose from 26% to 57%.
+  A line ended with a manual line break now becomes its own paragraph, which looks the same.
+- **PDF → Word keeps the body text's font, size and spacing.** A converted PDF came out
+  in Calibri 11 with 1.15 lines and 10pt between paragraphs whatever it was set in, so
+  a 10pt Arial report ran a page longer in Word than in the PDF and a 12pt Calibri one a
+  page shorter. The PDF parser now records a `body_style` metadata entry: the commonest
+  font (named as Word names it, from the embedded font where it can) and size of the
+  body text, its line spacing as the multiple Word would set, and the space between
+  paragraphs, read only from text kept as body (not table cells, running headers and
+  footers, tables of contents or OCR pages). The DOCX renderer applies them to the
+  Normal style and the document's paragraph defaults; a font or size passed in
+  `default_font` / `default_font_size` wins, and a reference template keeps its own.
+- **PDF → Word keeps the space around headings.** Converted headings kept Word's own
+  spacing (24pt above Heading 1, 15pt under the Title, with a rule beneath it) whatever
+  the PDF used. Each `heading_styles` level now also records `space_before` and
+  `space_after`, read from the body lines just above and below its headings the way
+  Word lays lines out: a font's Windows ascent above the baseline, its descent below,
+  and the larger of two paragraphs' facing spaces between them. The DOCX renderer sets
+  them on the heading styles, set single-spaced, and drops the Title's rule. On the
+  Word-made test documents every heading now lands within a fifth of a point of where
+  the PDF printed it.
+- **PDF → Word keeps how the headings looked.** Converted headings came out in Word's
+  built-in 14pt and 13pt styles whatever the PDF used, so a lease headed in 20pt
+  Calibri Light ran a page short in Word. The PDF parser now records a
+  `heading_styles` metadata entry: for each heading level, the size, font, weight and
+  color most of its headings were printed in (a bold title set at the body size takes
+  the body's size and font). The DOCX renderer applies them to the Heading styles, and
+  to Title when a leading heading is promoted to it; sizes passed in
+  `heading_font_sizes` win, and a reference template keeps its own.
+- PDF: a heading printed over two or more lines is one heading when each line is its own text block, as Word writes a centered title, instead of one heading per line.
+- PDF: a form laid out as a grid of short labels and their answers stays a table when one answer is a long paragraph. The check that turns a fenced passage of prose back into a paragraph read the long answer as the whole grid; five or more rows that open on a short label now mark the grid as a form.
+- PDF: a bordered table whose rows are cut at different column widths, or that has merged cells, is no longer thrown away as "mostly empty". PyMuPDF's table finder leaves a gap wherever a row has no cell of its own, and the empty-cell guard counted those gaps as empty cells, so registers, schedules and forms from Word lost their tables and came out as run-together text. A grid with text in most of its rows is now judged on its real cells only; charts and frames around a page's running head are still rejected.
+- **A PDF typed in a monospaced font is now prose, not one big code block.** Letters and
+  memos set entirely in Courier came out as a single code block (or every span as inline
+  code), because monospace was read as a sign of code even when it was the body font. When
+  at least 60% of a document's text is monospaced, monospace no longer marks code.
+- **PDF → Word keeps the page breaks the author put in.** A section the PDF started on a
+  new page ran on below the previous one in Word, so the document came out shorter and
+  every later page broke somewhere else. A page counts as ended on purpose when it
+  stopped with room to spare for what opens the next page (its first three lines of
+  text, as Word keeps a heading with the two lines after it, or a figure or table that
+  opens it, whole), or when the next page is a different size. The block that opens the
+  new page gets `page_break_before` in its metadata, and the DOCX renderer sets Word's
+  "Page break before" on it. Markdown output is unchanged.
+  `keep_page_breaks=False` (`--pdf-no-keep-page-breaks`) turns it off.
+- **PDF → Word keeps the paper size, orientation and margins.** A converted document
+  came out on portrait US Letter with one-inch margins whatever it was printed on, so an
+  A4 lease and a landscape financial summary changed shape. The PDF parser now records a
+  `page_setup` metadata entry: the commonest page size (and `orientation: landscape`),
+  and, on documents of two or more pages, the margins and the header and footer
+  distances, read from where the body text starts and stops and snapped to the values
+  documents are set with (eighth-inch steps, whole and half centimetres). The bottom and
+  right margins mirror the top and left unless the text demonstrably runs further: a
+  page's text stops short of them for many reasons, so a shorter page proves nothing.
+  The DOCX renderer applies it to every section; a reference template keeps its own
+  page setup.
+- **PDF paragraphs and numbered clauses keep their boundaries.** A paragraph no longer
+  breaks after an ordinary line because the leading below it happened to be 5.1pt rather
+  than 4.9pt: the gap between two lines is now the white space between them, not the
+  distance between their bottoms. Numbered clauses set on a hanging indent, such as Word's
+  `1.1`, `1.2` and `(a)` with the number at the margin and the text at a tab stop, now come
+  out one per paragraph instead of running together. A long figure caption is no longer
+  cut short with its remainder left in the body: the paragraph that holds the whole
+  caption completes it, and a soft hyphen no longer stops a caption's body copy being
+  recognized. On the PDF to Word lane, paragraphs left whole go from 109 to 128 of 128 and
+  list items in their own paragraph from 32 to 47 of 47. On the PMC born-digital dev
+  corpus, block structure rises 0.0013 with layout analysis on and off, and text content
+  0.0029 with it off.
+- PDF: a bold label that opens paragraph after paragraph (a script's speaker, a form's "Rationale:", "Question # 3:") stays in bold at the head of its paragraph instead of becoming a heading each time, and a bold reference entry ending in its year ("Graner, A., and E. Bauer. 1993.") is no longer read as a run-in heading.
+- **Shaded PDF table cells no longer add empty columns.** Word shades a cell twice, once
+  over the whole cell and once inset by its padding, and table detection took the edges
+  of both as column boundaries: a vendor form's 4x4 grid of shaded labels arrived as 4x8
+  and was then rejected as mostly empty, and an annual report's 6x4 table with a shaded
+  header and banded rows came out 6x12. The padding strips (empty columns of one shared
+  width, at most 10pt) are now folded back into the columns they belong to, and the text
+  of an unshaded row, drawn as one cell across the strips, lands in its own column. A
+  grid is left as it was when its strips differ in width (a page laid out in boxes),
+  when a row's cells overlap, or when the page has words inside the table that no cell
+  holds.
+- On the PDF-to-Word lane, table cells in the right place rise from 99 to 151 of 451;
+  both shaded tables now match exactly. On the PMC born-digital dev corpus, text, reading
+  order, block structure and table content do not move in either layout mode. Across a
+  990-PDF fuzz pool, 42 documents change: columns that held nothing are dropped and
+  tables the empty-cell guard had flattened into one line of text come back as grids,
+  with no word lost beyond hyphenated words rejoined.
+- **A short PDF paragraph in a block of its own no longer runs into the next one.** PyMuPDF
+  often gives each short paragraph (an agenda item, a clause) a block of its own, where the
+  short-line test could not see it, and the merge joined them. The merge now asks the same
+  test across the block boundary, against the width of the paragraph's column on the page.
+- **A PDF table split by a page break is one table again.** Word carries a long table
+  over to the next page at the same x positions, often repeating its header row there,
+  and the converter read it as two tables with the page's footer and the next page's
+  running header between them. When one page ends in a table and the next begins with
+  one that has the same columns at the same left and right edges, with only margin text
+  between them, the second table's rows now join the first; a repeated header row is
+  dropped, and the footer and header text move after the joined table. Across 990
+  public PDFs (GovDocs1, Common Crawl, EDGAR contracts) 129 continuations join, in 30
+  documents; no word leaves any document, and the only words dropped are repeated
+  header rows. `join_split_tables=False` (`--pdf-no-join-split-tables`) turns this off.
+- A table's last row is no longer printed a second time after the table when Word's
+  empty paragraph below the table falls in the same text block. Such a block now
+  belongs to the table when its printed lines lie inside it, as well as when most of
+  its area does; the first test applies only to blank lines just below the text, so
+  text crossing a table's edge (a rotated heading beside a landscape table) stays put.
+  It removes a doubled total or last row in 8 of the 990 documents.
+- PDF: a shaded table from Word keeps its shape. Word paints a shaded cell once over the whole cell and again behind each paragraph, a little way in, in the same color; table detection took the edges of those inner fills for cell boundaries, which nobody can see, and cut every shaded cell into slivers and one row per paragraph, so a 9×7 table came out 43×21. Fills nested inside one of their own color are now set aside before tables are detected.
+- **PDF section headings are no longer dropped from documents with few font sizes.** The
+  percentile filter ranked a document's *distinct* font sizes and, with fewer than eight
+  of them, kept only the largest. A Word export, with three to five sizes, came out with
+  its title as the only heading. It is now off by default (`header_percentile_threshold`
+  0; set 75 to restore it), and a size needs 3 lines rather than 5 to be a heading size
+  (`header_min_occurrences`). On the PDF to Word lane, 38 of 52 headings are found, up
+  from 12; the 12 still scored as misses are numbered titles ("Article 1 Basic Terms")
+  whose number the source document keeps in list numbering.
+- **A misread body size no longer turns prose into headings.** When two sizes set
+  near-equal amounts of text, body detection can pick the wrong one, and the real body
+  size then clears every test above "body". A size that sets more than a quarter of the
+  text now counts as a heading size only for its bold lines.
+- **Headings that read as prose or a bare number become paragraphs.** A finished heading
+  with no letter (page numbers, table figures), ending in a comma, semicolon or hyphen,
+  opening with a lowercase word (labels such as `a.` and `iv.` excepted), or ending in a
+  full stop after eight or more words is emitted as a paragraph.
+- On the PMC born-digital dev corpus with layout analysis off, section-heading recall rises
+  from 15.7% to 23.4% and precision from 41.2% to 51.9%; block structure rises 0.0111
+  with layout analysis off and 0.0022 with it on, and text, reading order and tables do
+  not move.
+- **A re-run fidelity lane now clears a stale failure before release.** The release job
+  read only the latest *scheduled* run of the corpus, DOCX ledger, OmniDocBench and PMC
+  lanes, so a monthly lane that failed on the 1st blocked every tag until the next month,
+  even after the fix was merged and a manual run on `main` passed. It now reads the
+  newest finished run on `main`, scheduled or dispatched, and prints its commit.
+  Runs on other branches, cancelled runs and dispatches that do not gate (baseline
+  recordings, PMC subsets or other layout modes, now titled `[not a gate]`) are not
+  counted.
+- `uv.lock` stays in step with `pyproject.toml`. Dependabot now watches the `uv`
+  ecosystem, which updates both files in one PR, where the `pip` ecosystem changed only
+  `pyproject.toml` and left the lock behind (ruff 0.17.3 in the lock, 0.17.4 pinned).
+  CI runs `uv lock --check`, so a pin changed without re-locking fails on its own PR.
+
+### Security
+
+- **The lockfile moves to dnspython 2.9.2 and opentelemetry-api 1.45.2.** dnspython 2.9.1
+  and older can be driven to excessive memory and CPU use (GHSA-vvf4-9x63-8xvv), and
+  opentelemetry-api 1.45.1 and older parse a crafted `traceparent` header in quadratic
+  time (GHSA-mf5v-w3w3-f6cg). Both arrive only through fastmcp, in the `mcp` and `all`
+  extras. `uv.lock` pins only development and CI; an install from PyPI resolves its own
+  versions, so upgrade them in your environment if they are older. `all2md mcp` serves
+  over stdio and reads no `traceparent` header from the network.
+- **all2md now requires mistune 3.3.4.** Older releases take quadratic time on crafted
+  links (CVE-2026-97698, GHSA-phmp-hrw4-r36r) and crafted inline images (CVE-2026-97699,
+  GHSA-ww7q-mxrj-5ffg). mistune is a core dependency that parses Markdown input, and the
+  old floor, 3.3.2, let an environment keep an affected release; an upgrade of all2md now
+  pulls it forward.
+
 ## [1.19.0] - 2026-11-06
 
 ### Added
@@ -5327,7 +5665,8 @@ surfaced one real conversion bug, which is the reason to take the release.
 - NumPy-style docstrings
 - Modular architecture with clear separation of concerns
 
-[Unreleased]: https://github.com/thomas-villani/all2md/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/thomas-villani/all2md/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/thomas-villani/all2md/releases/tag/v1.20.0
 [1.19.0]: https://github.com/thomas-villani/all2md/releases/tag/v1.19.0
 [1.18.1]: https://github.com/thomas-villani/all2md/releases/tag/v1.18.1
 [1.18.0]: https://github.com/thomas-villani/all2md/releases/tag/v1.18.0
