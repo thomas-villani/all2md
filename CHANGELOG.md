@@ -35,7 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   next page is joined to its start. Text under a short rule that carries no labels (a
   signature line) is left alone. On 755 Word documents made into PDFs by Word, 86% of the
   footnotes come through, against 61% for Word's own PDF import. Turn it off with
-  `--no-detect-footnotes` (`PdfOptions.detect_footnotes`).
+  `--pdf-no-detect-footnotes` (`PdfOptions.detect_footnotes`). *Corrigendum (2026-12-02):
+  as released, this entry named the flag `--no-detect-footnotes`, which does not exist.*
 
 ### Changed
 
