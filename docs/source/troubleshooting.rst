@@ -45,6 +45,62 @@ When encountering issues, try these steps first:
       ls -la document.pdf
       file document.pdf
 
+.. _upgrading-to-1-19-and-1-20:
+
+Upgrading to 1.19 and 1.20
+--------------------------
+
+These releases changed some default behavior. If output looks different after an upgrade, check
+here first. The full list is in the `changelog
+<https://github.com/thomas-villani/all2md/blob/main/CHANGELOG.md>`_.
+
+**Images are missing from a Word, ODT or EPUB file made from Markdown (1.19).**
+   A renderer no longer reads image files from your disk unless you allow it, so a document you
+   didn't write can't copy your files into its output (GHSA-r22j-w6gv-233x). Each skipped image
+   logs ``WARNING: Skipped local image ...`` with the flag to use. For a document you trust:
+
+   .. code-block:: bash
+
+      all2md report.md --out report.docx --docx-renderer-local-files-allow-local-files
+
+   The flag is named for the output format: ``--odt-renderer-...``, ``--epub-renderer-...`` and
+   so on. A relative path is found from the folder the source document is in. See
+   :doc:`/guides/markdown-to-docx` for the config-file and Python forms, and :doc:`/security`
+   for the allowlist. ``generate-site`` now copies images only from each source file's own
+   folder.
+
+**A Word template's text is gone (1.19).**
+   ``--template-docx`` (``--docx-renderer-template-path``) now gives your output the template's
+   styles, page setup, headers and footers, but not its body text. If the template's text
+   belongs in every document, such as a cover page, add ``--docx-renderer-no-clear-template-body``.
+
+**An RST file's includes are skipped (1.19).**
+   ``.. include::``, and the ``:file:`` and ``:url:`` options of ``raw`` and ``csv-table``, are
+   refused by default, with a warning for each, because they let a document read your files or
+   fetch URLs (GHSA-q9p2-g3hh-xx9c). For a document you trust, add ``--rst-parse-includes``.
+
+**``all2md serve`` is gone (1.19).**
+   Use ``all2md view`` on a folder or a glob instead, for example ``all2md view ./docs``.
+
+**"N images were dropped" appears when converting to Markdown (1.20).**
+   Images in a PDF, Word file or other document are left out of Markdown by default, as before;
+   the CLI now says so. To keep them, add ``--attachment-mode base64``, or ``--attachment-mode save
+   --attachment-output-dir ./images`` to write them as files. Giving any ``--attachment-mode``
+   also turns the message off.
+
+**A PDF's page headers and footers no longer appear in the text (1.20).**
+   A line repeated at the top or bottom of the pages is moved out of the body into the document
+   metadata (``page_header`` and ``page_footer``), and PDF → Word turns it into a real Word
+   header and footer. To keep it in the text, add ``--pdf-no-extract-running-headers-footers``.
+   PDF footnotes also become Markdown footnotes now; ``--pdf-no-detect-footnotes`` turns that
+   off.
+
+**An email reply chain reads differently (1.20).**
+   An ``.eml`` thread is now shown oldest message first, each under a heading with its sender
+   and date. When the email has an HTML body, the messages come from it and keep their
+   formatting. ``--eml-sort-order desc`` puts the newest first, and
+   ``--eml-no-include-html-parts`` uses the plain-text body.
+
 Installation Issues
 -------------------
 
