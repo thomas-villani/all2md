@@ -30,6 +30,14 @@ What do you want to do?
 
       all2md answer.md --out answer.docx --template-docx house.docx
 
+**Turn a PDF into a Word document you can edit**
+   Headings, tables, footnotes, the page setup and the running header and footer carry over.
+   See :doc:`guides/pdf-to-word`.
+
+   .. code-block:: bash
+
+      all2md contract.pdf --out contract.docx
+
 **Look at a document**
    Open it in a browser with the :doc:`document viewer <viewer>`, or
    :ref:`read it in the terminal <terminal-reading>`.
@@ -45,6 +53,14 @@ What do you want to do?
    .. code-block:: bash
 
       all2md grep -i "indemnif" contracts/ -r
+
+**Read an email thread in order**
+   A saved email with its quoted replies becomes one message per heading, oldest first. See
+   :doc:`guides/email-threads`.
+
+   .. code-block:: bash
+
+      all2md thread.eml
 
 **Give an AI assistant your documents**
    Install the ``mcp`` extra, then point the server at a folder. :ref:`mcp-clients` shows how
@@ -102,10 +118,12 @@ website offering one is not affiliated with this project.
    :caption: Guides
 
    guides/markdown-to-docx
+   guides/pdf-to-word
    viewer
    mcp
    agent_skills
    batch
+   guides/email-threads
    attachments
    lint_guide
    github_action
