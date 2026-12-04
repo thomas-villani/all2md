@@ -11,8 +11,8 @@ section boundaries and attaches document provenance.
 
 Ported from the ``localvectordb`` sister project (same author) and adapted to
 inject an :class:`~all2md.chunking.tokenization.TokenCounter` rather than
-constructing a ``tiktoken`` encoder directly, so count-only strategies work
-without ``tiktoken`` installed.
+constructing a ``tiktoken`` encoder directly, so every strategy works without
+``tiktoken`` installed (token-boundary chunkers then cut on word boundaries).
 
 Classes
 -------
