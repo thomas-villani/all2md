@@ -73,6 +73,20 @@ outline and a tree of a folder's documents (``pip install all2md[tui]``):
    all2md read report.docx    # or: rcat -i report.docx
    all2md read docs/
 
+Math is shown as its LaTeX source. To read it as text instead
+(``pip install "all2md[latex]"``):
+
+.. code-block:: bash
+
+   rcat paper.md --math unicode
+
+.. code-block:: text
+
+   x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}        x = (-b ± √(b² - 4ac))/(2a)
+
+A link's target is printed after its text and is not clickable unless ``--clickable-links``
+allows it, so a document cannot disguise where a link goes.
+
 ``rcat`` and ``all2md read`` in :doc:`cli` list the keys and options.
 
 Bidirectional Conversion
