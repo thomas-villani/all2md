@@ -6,30 +6,41 @@
 
 Legend: 🌱 natural next step · 🚀 ambitious · 🌙 moonshot · ⏸️ parked with a reason
 
-## Where we are (2026-10-25)
+## Where we are (2026-12-04)
 
-**v1.18.0, the everyday tools**, fixes the tasks the docs audit of 2026-10-06 found
-working less well than the engines behind them:
+**v1.20.0, PDF → Word for everyday documents** (2026-12-02), and v1.19.0 (2026-11-06)
+before it:
 
-- **Markdown → Word, often from LLM-written Markdown.** Real Word footnotes and task-list
-  checkboxes (#621, #628), math written as Word equations and read back as LaTeX (#641,
-  #643), alerts with a label and a colored bar and thematic breaks as rules (#644), and
-  reference templates whose code, link, quote and table styles are used rather than
-  written over, pandoc's included (#645).
-- **`all2md view`** shows what it used to drop (footnotes, math, relative images, and DOCX
-  images, #646) and browses a folder or a glob with a generated listing (#647). `serve`
-  is a deprecated alias for it, removed in the next release, and its upload form and
-  `/api/convert` are gone (#648).
-- **`all2md grep`** is line-based, as grep is: `-A`/`-B`/`-C` and `-n` work, no match
-  exits 1, and headings and code are searched (#649); `-q`, `-l`, `-c`, `-v` and `-w`
-  are there (#650).
-- **Python 3.11 is the floor**, CI tests 3.11 to 3.15 (#629, #630), and the code uses 3.11
-  syntax (#632, #638); ruff formats instead of black (#633); the OCR extras need Pillow 13
-  (#634); PyMuPDF is capped below 2.0 until it is evaluated (#624).
+- **PDF → Word is measured on contracts, reports and forms, and worked down that list.**
+  `benchmarks/pdfword` builds documents in Word and exports them to PDF, so the source is
+  the truth (#678), with a wide tier of Word documents from elsewhere (#719). Fixed
+  against it: paragraph and clause boundaries (#683); headings in documents with few font
+  sizes, in bold at the body size, and run in at the head of a clause (#691, #692, #695,
+  #740–#742); shaded tables, tables split by a page break and label/value forms (#697,
+  #698, #727, #739); running headers and footers, out of the body and into a real Word
+  header and footer (#711); footnotes below Word's separator rule as real footnotes
+  (#723); and the paper size, margins, fonts, spacing and page breaks (#712–#717).
+- **An `.eml` reply chain reads as a thread**: oldest message first, a heading per
+  message, read from the HTML body when there is one, with repeated boilerplate shown
+  once on request (#755 and its follow-ups).
+- **`--math unicode`** reads closer to typeset math and no longer drops parts of a
+  formula (#743).
+- **Secure by default (1.19, breaking).** A document can no longer copy files from the
+  machine into its output, and an RST file can no longer include files or fetch URLs.
+  A DOCX template gives its styles, not its text (#670). `serve` is removed (#667). The
+  documentation opens on what a reader wants to do (#669).
+
+**On `main` since 1.20.0**, from the documentation audit of 2026-12-02 (every page run
+against v1.20.0): an explicit flag overrides a security preset (#773); a renderer's
+`local_files`/`network` options reach the renderer (#774); a named file converts whatever
+its extension (#776); transform parameters are accepted quietly and an unknown transform
+is reported (#777); a lone heading line is read as Markdown (#778); and the pages people
+arrive on are corrected: the upgrade notes for 1.19 and 1.20 (#772), the cheatsheet,
+installation, README, security and troubleshooting (#779–#782).
 
 The PMC lane's reference is the 2026-10-15 run (`benchmarks/pmc/reference.json`, oracle
-v4): attainable recall **98.9%**, novel share **0.40%**. It is the first run that counts
-toward gating the lane, and it opened no defect.
+v4): attainable recall **98.9%**, novel share **0.40%**. The scheduled run of 2026-11-15
+was the second in a row to pass and open no defect, which is the lane's exit criterion.
 
 The PDF side's comparison numbers stand as of v1.15.0 (sealed 103-article holdout, reading
 of 2026-08-29): attainable recall **97.3%**, novel share **0.55%** against Docling's 2.05%
@@ -37,26 +48,36 @@ and pymupdf4llm's 6.26%, and a **6.2-point** table gap that is all row grouping,
 table work stopped on evidence. What remains open on PDF (#442, #456 step 3, #440's
 remainder) is Theme 8 Stage 4 layout reconstruction and is carried there.
 
-**Open issues at this date:** none. Upstream, wijjit #94 (a tree shown again forgets its
-highlight) is open; the directory browser works around it, and PyMuPDF 2.0's
-`Table.extract()` regression is reported.
+**Open issues at this date:** #671 (PPTX, ODT and ODP templates should behave as DOCX
+templates do; the behavior for slide decks is undecided), #693 (`all2md read`: select and
+copy text, a resizable outline), #687 (chunking without tiktoken; a contributor's pull
+request, #784, is in review) and #688 (bold headings at the body size; delivered by #692
+and #695, to be closed). Upstream, three pull requests to PyMuPDF are open: #5213 (the
+quad-correction cause of the `Table.extract()` regression), #5262 (text hidden by a clip
+path) and #5292 (tables on rotated pages).
 
 ## Next
 
-### Next release (1.19)
+### Next release (1.21)
 
-- ✅ **Remove `serve`**, deprecated in 1.18.
-- **Docs a first-time user can navigate** (below), now that the tools do what the guides
-  will say.
+- **What is on `main`** (above). Two of the fixes change how security options behave, so
+  they should not wait long for a release.
+- **Chunking without tiktoken** (#687, #784): the `semantic`, `token` and `char`
+  strategies cut on word boundaries when `tiktoken` is absent or `--token-counter
+  whitespace` is given.
+- The rest of the documentation audit (below) does not hold the release.
 
 ### Next: measurement and the PDF engine
 
 Carried out of 1.18: none of these blocked it, and each waits on something outside a
 pull request.
 
-- **Gate the PMC lane on fidelity when its exit criterion is met.** The criterion, written
-  2026-08-13, is two consecutive *scheduled* runs that open no new defect issue. The
-  2026-10-15 run is the first; the 2026-11-15 run can be the second.
+- 🌱 **Gate the PMC lane on fidelity: its exit criterion is met.** The criterion, written
+  2026-08-13, is two consecutive *scheduled* runs that open no new defect issue. The runs
+  of 2026-10-15 and 2026-11-15 are those two. What is left is the gate itself: the
+  thresholds, shown red once before they are trusted. The PDF heading and paragraph
+  changes in 1.20 moved this lane's output, so check the reference against a fresh run
+  first.
 - **Decide whether `block_structure_similarity` can be gated.** Its redefinition (#256) now
   has its controls on the born-digital lane: wrong-page gap 0.50 (was 0.10) and a 0.22 drop
   when half the content is deleted (it used to rise), but under 0.01 when a page's blocks
@@ -66,8 +87,8 @@ pull request.
   `auto` would always turn layout analysis on; its `Table.extract()` splits decimals and,
   on rotated pages, drops the spaces between words. Evaluated in #625 and the #627 draft:
   OmniDocBench is unchanged; on PMC the only regression is the rotated-page article. To
-  lift the cap: the upstream fix (offering it as a pull request to PyMuPDF, not only the
-  report, is the faster route), a decision on what `auto` means (layout on is far better
+  lift the cap: the upstream fix (offered as PyMuPDF pull requests #5213 and #5292, both
+  open), a decision on what `auto` means (layout on is far better
   on tables, figures and headings, and ~15× slower on small files), re-records of both
   lanes, and moving the benchmark modules off `import fitz`.
 
@@ -92,7 +113,11 @@ design in `docs/plans/terminal-viewer.md`:
    copyable, and a click opens one only when `--clickable-links` allows it (#608). Math
    can be shown as Unicode text with `--math unicode` (#609). Still to do:
    - **relative links to other local documents** open in the viewer, contained to the
-     directory given or the file's folder, and tried by hand before they are pushed.
+     directory given or the file's folder, and tried by hand before they are pushed;
+   - **selecting and copying text**, and **an outline pane that can be resized** (#693),
+     both through what Wijjit already offers;
+   - **display math laid out in two dimensions** under `--math unicode` (fractions,
+     limits), decided as its own pull request after #743.
 3. 🌱 **A terminal editor on Wijjit**, as `all2md edit --tui`: Wijjit's `CodeEditor` with
    a live preview from the viewer's layout, saving through the same code as the web
    editor. Starts with a spike (large files, find and replace, prose wrapping, control
@@ -113,6 +138,8 @@ order:
 - ✅ **GitHub Marketplace** for the quality-gate action: decided yes (#186), docs rewritten
   for a reader arriving cold (#587). The 1.17.0 description was over the Marketplace's
   125-character limit (#620); the listing goes out with 1.18.0.
+- ✅ **Glama listing** for the MCP server: a `Dockerfile` that runs it and a `glama.json`
+  (#682, in 1.20.0). The image is for that listing; Docker for benchmarks stays parked.
 - Upstream-sharing the OCR-gate calibration to pymupdf4llm, whose defaults auto-OCR
   born-digital pages, the exact misfire class the PMC lane measures and gates.
 - The announcement itself, with `docs/source/benchmarks.rst` as the artifact: every figure
@@ -120,24 +147,48 @@ order:
 - Fillers if the moment wants something new: the RAG-framework loader adapters (Theme 1,
   about a day each), the chunking tutorial, rich `--help` by default.
 
-### Next: docs a first-time user can navigate
+### Now: docs that match the code
 
-The docs are thorough (about 45,000 lines) but flat: a newcomer meets fourteen
-subcommands before the core conversion flags, and the same topic is documented in two to
-four places. The tasks people actually come for should be the way in, each a short guide
-that ends in a working command:
+The landing page leads with the tasks people come for since 1.19 (#669). The audit of
+2026-12-02 then ran every documented command and example against v1.20.0. It found the
+pages mostly sound and the drift concentrated in three places: the 1.19 and 1.20 behavior
+changes appeared on no guide page, the entry pages carried commands that no longer ran,
+and several documented features did not work. The order, agreed 2026-12-02:
 
-- a document → Markdown for an LLM or a RAG pipeline, and the MCP server;
-- Markdown → a professional Word document, with a reference template, often from
-  LLM-written Markdown;
-- `all2md view` to read documentation and LLM-written files, and `all2md read` / `rcat`
-  in the terminal;
-- `all2md grep` to search business documents;
-- what to expect from PDF and DOCX conversion, and how to check a result.
+1. ✅ **Upgrade notes** for 1.19 and 1.20 where people will look (#772, #775).
+2. ✅ **The code that contradicted its own docs**: preset precedence (#773), renderer
+   option routing (#774), named files of any extension (#776), transform parameters
+   (#777), a lone heading line (#778).
+3. ✅ **The pages people arrive on**: cheatsheet, installation, README, security,
+   troubleshooting (#779–#782).
+4. 🌱 **Pages for what 1.19 and 1.20 added**: PDF → Word (what to expect, and how to check
+   a result), `.eml` threads, `grep`, `--math unicode`.
+5. **The pages not yet touched**: the `cli.rst` reference sections (exit codes,
+   precedence, the presets table, flags that do not exist), then the extension guides
+   with examples that run (AST, plugins, architecture, integrations), templates, static
+   sites, attachments, configuration.
+6. **Run the documented Python examples in CI**, so this drift is caught when it is
+   made, and stop suppressing autodoc import errors.
 
-Reference (CLI flags, options, API) and engineering notes move behind those. Audited
-2026-10-06 (correctness) and 2026-10-10 (structure and the guides above); the
-restructure is decided with the maintainer before any page moves.
+**Defects the audit found and nothing has fixed yet**, each its own small pull request:
+
+- Images: the PDF, PPTX and ODP renderers never draw an image that sits inside a
+  paragraph, which is every Markdown image, and log nothing; `arxiv` packages no
+  figures; `--assets-layout` is never read, and `--zip` with saved attachments leaves
+  the images outside the archive; MCP `save_document_from_markdown` cannot embed an
+  image from its own workspace.
+- Paths and batches: any `..` in `--output-dir` or `--attachment-output-dir` is treated
+  as traversal; a batch to `--output-dir` overwrites outputs that share a stem;
+  `--output-extension` works only with `--watch`.
+- Configuration: renderer options take no `ALL2MD_*` environment variables;
+  `ALL2MD_DISABLE_NETWORK` given an unrecognized value is read as false without a
+  warning; `config validate` accepts unknown keys; `all2md read` ignores its
+  environment variables.
+- Commands: `batch --help` starts the wizard and `config --help` errors; `lint --fix
+  --dry-run` reports changes as applied; a `pages` list past the end of a PDF errors
+  where a range clips.
+- Detection: a `#` heading followed by a paragraph, on stdin, is still read as plain
+  text (#778 fixed the lone line only).
 
 ### PDF → DOCX fidelity (Theme 2): instruments 3 and 4 remain
 
@@ -184,18 +235,27 @@ Instruments, cheapest first. Each is a step; the first two are the batch's spine
    headings, from documents with few font sizes (#691; the lane's headings 12 → 38 of 52)
    to section titles set in bold at the body size (#692) and run in at the head of a
    clause (#695), measured on 120 CUAD contracts as well (11 → 1,229 headings).
-   **Next, in order:** ruled tables, page headers and footers, footnotes, then page size,
-   fonts and sizes. Then test reading PDF structure tags, and a vision model for borderless
-   tables, against this lane. Smaller heading follow-ups: rank bold titles by numbering
-   depth (all share one level), titles set in capitals without bold (`ARTICLE I`).
+   Done in v1.20.0: shaded tables, tables split by a page break and label/value forms
+   (#697, #698, #727, #739); running headers and footers (#711); footnotes (#723); page
+   size, margins, fonts, spacing and page breaks (#712–#717); and a wide tier of Word
+   documents from elsewhere (#719), on which run-in titles became headings only when
+   numbered as a section (#742).
+   **Next:** heading work is at diminishing returns. On the wide tier we match about half
+   of Word's headings, and most of the rest are heading styles formatted like body text,
+   concentrated in three documents; a rule for short lines opening with a multi-level
+   number was measured and rejected. The axes left are tables (borderless ones above
+   all), lists, and page count. Then test reading PDF structure tags, and a vision model
+   for borderless tables, against this lane. Parked: a list of common section names,
+   which would have to be measured on a tier it was not built from; ranking bold titles
+   by numbering depth; titles set in capitals without bold (`ARTICLE I`).
 
 Known gaps to state before the first reading rather than discover after it:
 
 - The DOCX renderer's section, column and floating-figure support is unprobed. A
   two-column source rendered as one column is a legitimate default and should be
   documented as one, not scored as a loss.
-- PDF has no structural footnote detection, so converted footnotes cannot become real
-  Word footnotes until the parser finds them. A Theme 8 Stage 4 dependency; state it.
+- PDF footnotes are found where Word's short separator rule sets them off (#723), and
+  become real Word footnotes. Notes set off any other way are still body text.
 - Figures: the PDF parser emits `Figure` nodes with bound captions since v1.13.0.
   Instrument 2's answer: every picture arrives and every caption carries Word's Caption
   style (#524) and, since #564, a `SEQ` field, so Word numbers them.
@@ -356,8 +416,9 @@ oracle audit, the heading measure and the table diagnosis (v1.15.0).
   at any example count, and `benchmarks/roundtrip` has found real bugs in exactly those.
   One node-type group per PR, footnotes first. This is not the same request as raising
   `max_examples`, which deepens only shapes already reachable.
-- 🌱 **PDF footnote detection** — structural, not textual; a prerequisite for real Word
-  footnotes in PDF → DOCX and for the viewer's footnote work. Theme 8 Stage 4.
+- 🌱 **PDF footnote detection** — structural, not textual. Shipped in v1.20.0 for notes
+  below Word's separator rule (#723); journals and other layouts remain, in Theme 8
+  Stage 4.
 - ✅ **DOCX reader: text boxes and nested tables** — the two largest losses the
   LibreOffice-corpus sweep found (see **Next**), both read now; nested tables are capped
   at 30 levels against hand-crafted files.
@@ -520,7 +581,8 @@ type, and that is the same change provenance and layout-aware PDF both need.
 4. 🚀 **Layout-aware PDF reconstruction.** The PDF residue lives here: prose interleaving
    around equations (#442), sub- and superscript reconstruction (#456), the precision half
    of gutter crossings (#440), structural footnotes, running header and footer stripping.
-   All geometry consumers; all easier once stages 1 and 3 exist.
+   All geometry consumers; all easier once stages 1 and 3 exist. The last two shipped in
+   v1.20.0 for documents exported from Word (#711, #723), without waiting for stage 3.
 5. 🌙 **Vision-model fallback.** A VLM is another engine returning structured, positioned
    output. Design stage 2 so a VLM adapter is expressible, and it is a plugin, not a rewrite.
 
@@ -585,17 +647,12 @@ measurement; do not re-derive them.
 
 None blocking.
 
-- **#256** — `block_structure_similarity` scores 1.0 on content-free output and measures
-  granularity. It cannot cause a false pass on its own, since text content scores the same
-  pages; a content floor is the fix when the raster lane is next touched.
-- **#183** — corpus throughput gate, blocked on a runner-variance study. Measured CI
-  variance is ~7% and a CPU-class change shifts everything ~18% at once; the
-  `startup` gate's raw-plus-normalized agreement rule is the model. The artifacts to
-  study accumulate on every push.
-- **#186** — the Marketplace listing: decided yes, docs done (#587), description shortened
-  (#620); the listing goes out with 1.18.0.
-- **#570** — the Org parser flattens nested lists; a nested list of the other kind folds
-  into its parent's text.
+- **#671** — PPTX, ODT and ODP templates keep the template's own slides or text, where
+  a DOCX template gives only its styles since #670. ODT can follow DOCX; what a slide
+  template's sample slides are for needs a decision before any code.
+- **#693** — `all2md read`: select and copy text, a resizable outline pane.
+- **A bold lead-in left in its paragraph** renders word by word (`**Generic**
+  **names:**`), because adjacent bold runs split by a space are not joined.
 - **OCR the embedded image, not a 200-dpi re-render**, when a page is one full-page image:
   up to 4.3× the pixels for zero detail gain. Speed, not fidelity.
 - **Two CI gaps:** `scripts/` is in no type gate, and the Windows leg runs tests but not
@@ -607,6 +664,13 @@ None blocking.
 
 One line each; `CHANGELOG.md` has the ledger.
 
+- **v1.20.0** (2026-12-02) — PDF → Word for contracts, reports and forms: headings,
+  tables, footnotes, headers and footers, and the page setup; `.eml` reply chains as
+  threads; `--math unicode` closer to typeset math.
+- **v1.19.0** (2026-11-06) — local files and RST includes closed by default; a DOCX
+  template gives its styles, not its text; `serve` removed; the PDF → Word lane; docs that
+  open on tasks.
+- **v1.18.1** (2026-10-30) — dependency floors for security fixes in brotli and others.
 - **v1.18.0** (2026-10-25) — Markdown → Word that keeps footnotes, math, alerts and a
   template's styles; `view` that shows everything and browses folders, retiring `serve`;
   a line-based `grep` with grep's flags; Python 3.11 as the floor.
