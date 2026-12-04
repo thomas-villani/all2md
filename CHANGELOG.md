@@ -7,6 +7,125 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-04
+
+### Changed
+
+- **Chunking strategies `semantic`, `token`, and `char` now work without `tiktoken`.**
+  `WhitespaceCounter` now exposes word-boundary `token_spans()`, allowing `TokenChunker`,
+  `CharChunker`, and `chunk_ast` to run with `--token-counter whitespace` or fall back
+  automatically under `--token-counter auto` when `tiktoken` is not installed. `tiktoken`
+  remains the default whenever installed ([#687](https://github.com/thomas-villani/all2md/issues/687)).
+- **The cheatsheet's commands run as written** (`all2md help cheatsheet` and the docs page).
+  The batch lines used `-o`, which names one output file, so they printed everything to
+  the screen; they now use `--output-dir`, as does `--split-by`. `search --semantic` is
+  `--vector`, and `generate-site` and `arxiv` have their required `--output-dir` and
+  `-o`. New lines cover `--template-docx`, embedding local images in Word output, PDF to
+  Word, grep's `-l`/`-q` and exit codes, `--math unicode`, `--clickable-links`,
+  `--attachment-mode base64` and `all2md mcp`.
+- **Installation guide corrected.**
+  - The uv recipes now install `"all2md[all]"`; a bare `uvx all2md document.pdf` has no
+    PDF support.
+  - Every extra is quoted, so the commands work in zsh.
+  - It lists the extras that `[all]` leaves out, what the base install reads, and the
+    real missing-package error.
+  - The development setup is now `uv sync --extra all --extra dev`.
+  - It describes the MCP server's `Dockerfile`.
+- **SECURITY.md and the troubleshooting guide corrected.**
+  - SECURITY.md:
+    - Vulnerabilities are reported privately through GitHub's "Report a vulnerability", with
+      email as the fallback.
+    - The allowlist example now uses `validate_local_path` with `allow_cwd_files=False`. The
+      old example used `validate_local_file_access`, which passes any path that isn't a
+      `file://` URL.
+    - The archive example uses `ZipOptions`.
+    - The claim about checking permissions and symlinks is replaced by what all2md does:
+      it resolves paths before checking an allowlist.
+  - Troubleshooting:
+    - `--safe-mode` is no longer listed as a preset for untrusted HTML, because it turns
+      on remote fetching.
+    - The page-chunking loop counts pages from 1.
+    - The format name is `plaintext`, not `txt`, and the repository URL is fixed.
+    - Scanned PDFs point to OCR and `all2md report`, and the image section explains the
+      images-dropped notice.
+    - The email section describes the 1.20 thread model.
+- GitHub Discussions links, which went nowhere, now point to Issues or the troubleshooting
+  guide.
+- **The docs now explain what changed in 1.19 and 1.20.** Troubleshooting has an "Upgrading
+  to 1.19 and 1.20" section: local images skipped when rendering, a Word template's text
+  left out, RST includes refused, `serve` removed, the "N images were dropped" notice, PDF
+  running headers moved out of the text, and the new email thread layout. The Markdown to
+  Word guide, the quick start, the Python API limitations and the CLI reference show how to
+  embed local images (`--docx-renderer-local-files-allow-local-files`), and the CLI
+  reference gains Word output, `--rst-parse-includes`, `--eml-sort-order` and
+  `--eml-collapse-boilerplate` entries. SECURITY.md lists both 1.19 advisories and says
+  only the latest release gets fixes.
+- **The bundled agent skill's Word example imports from the right module.** Its
+  `generate` reference imported `DocxRendererOptions` from `all2md.options.docx_render`,
+  which does not exist; it now uses `all2md.options`, and covers templates and local images.
+- **README corrected and brought up to 1.20.**
+  - The core has four small dependencies, not none.
+  - The source-code count reads 110+, not "nearly 200".
+  - Textile and 7Z/RAR need their extras, and the Jinja extra is `templates`.
+  - `[all]` covers nearly everything, not everything.
+  - The MCP tool list has `list_workspace_files`, marks the two write tools as opt-in,
+    and the example config reads your documents folder instead of a temp folder.
+  - It now shows `--template-docx`, PDF to Word and its footnote measurement, and how to
+    allow local images in Word output.
+
+### Fixed
+
+- **A file named on the command line is converted whatever its extension.**
+  `all2md data.csv.gz`, `rcat notes.md.xz` and `all2md notes --format markdown` said "No
+  valid input files found", because a named file had to carry one of the registered
+  extensions, the same filter that picks files out of a folder. `.gz`, `.bz2` and `.xz`
+  files, and files with no extension, already converted through the Python API and
+  stdin. The filter now applies only to what a folder or a glob expands to.
+- **A flag you type now overrides a security preset, as the CLI said it would.**
+  `--safe-mode`, `--paranoid-mode` and `--strict-html-sanitize` were applied after every
+  flag, so `--paranoid-mode --html-max-asset-size-bytes 10485760` still capped assets at
+  5 MB, and `--html-network-allow-remote-fetch` could not relax one setting, in whichever
+  order they were given, while the CLI printed that explicit flags win. A preset now
+  sits above environment variables and the config file and below the command line's own
+  flags; the rest of the preset still applies.
+- **Transform parameters no longer warn "Unknown argument", and an unknown transform is
+  a one-line error.** `--transform heading-offset --heading-offset 2` worked but also
+  printed `WARNING: Unknown argument: --heading-offset-offset`, and every transform
+  parameter did the same. `--transform NoSuch` ended in a `KeyError` traceback; it now
+  says `Unknown transform: NoSuch` and points to `all2md list-transforms` (exit 3).
+- **HTML output keeps a heading's own id.** The HTML renderer made every heading id from
+  its text, so `add-heading-ids --heading-id-prefix x-` changed nothing in HTML, and an
+  AsciiDoc `[[setup]]` anchor became `id="getting-set-up"`, leaving `<<setup>>` links
+  pointing nowhere. A heading that carries an id now keeps it, in the table of contents
+  too; others are still named from their text.
+- **A one-line Markdown heading is read as Markdown.** `echo "# Notes" | all2md -` and
+  `to_markdown("# Hello World")` gave `\# Notes`, because content-based detection asked
+  for two kinds of Markdown mark. Text that is a single heading line and nothing else is
+  now Markdown; shebangs, `#include`, hashtags and comment lines followed by code are
+  still plain text.
+
+### Security
+
+- **The lockfile moves to lxml-html-clean 0.4.7.** lxml-html-clean 0.4.6 and older can
+  let script through its cleaner in two ways: a comment that closes `<noscript>` in the
+  browser (CVE-2026-141555, GHSA-vfhw-gfwp-vxfj), and `javascript:` in an iframe's
+  `srcdoc` or an SVG animation's values when attributes are not restricted to the safe
+  list (CVE-2026-141556, GHSA-5gvf-7wqf-r4cv). It arrives only through readability-lxml,
+  in the `html_readability` and `all` extras, and all2md runs it only when readable-article
+  extraction is turned on for HTML input. `uv.lock` pins only development and CI; an
+  install from PyPI resolves its own versions, so upgrade it in your environment if it
+  is older.
+- **A renderer's `local_files` and `network` flags now reach the renderer when the input
+  is HTML or MHTML.** `--docx-renderer-local-files-allow-local-files`, the
+  `--<format>-renderer-network-*` flags and their `[renderer_<format>.local_files]` and
+  `[renderer_<format>.network]` config sections were passed on as bare option names, and
+  the HTML parser, which has options of the same names, took them. The flag the 1.19
+  advisory (GHSA-r22j-w6gv-233x) points to therefore never embedded an HTML page's
+  images in a Word file, and instead let the HTML parser read local files or fetch remote
+  ones, which you had not asked for. Options a renderer shares a name with the parser now
+  go to the renderer only; Markdown input, whose parser has no such options, was not
+  affected.
+
 ## [1.20.0] - 2026-12-02
 
 ### Added
@@ -5666,7 +5785,8 @@ surfaced one real conversion bug, which is the reason to take the release.
 - NumPy-style docstrings
 - Modular architecture with clear separation of concerns
 
-[Unreleased]: https://github.com/thomas-villani/all2md/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/thomas-villani/all2md/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/thomas-villani/all2md/releases/tag/v1.21.0
 [1.20.0]: https://github.com/thomas-villani/all2md/releases/tag/v1.20.0
 [1.19.0]: https://github.com/thomas-villani/all2md/releases/tag/v1.19.0
 [1.18.1]: https://github.com/thomas-villani/all2md/releases/tag/v1.18.1
