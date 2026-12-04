@@ -135,8 +135,8 @@ def _create_chunk_parser() -> argparse.ArgumentParser:
         "--token-counter",
         choices=["auto", "tiktoken", "whitespace"],
         default="auto",
-        help="Token-counting backend. 'auto' prefers tiktoken, falling back to a whitespace "
-        "approximation for count-only strategies (default: auto).",
+        help="Token-counting backend. 'auto' prefers tiktoken when installed and falls back "
+        "to a whitespace word-boundary approximation (default: auto).",
     )
 
     parser.add_argument(

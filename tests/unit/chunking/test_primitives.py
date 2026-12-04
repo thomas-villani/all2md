@@ -105,16 +105,73 @@ class TestFactory:
         assert chunker.overlap == 0
 
 
-@pytest.mark.skipif(not tiktoken_available(), reason="tiktoken not installed")
-class TestTokenChunker:
-    """Token-boundary chunking requires a real encoder."""
+class TestTokenChunkerWhitespace:
+    """TokenChunker works with WhitespaceCounter via word-boundary token spans."""
 
-    def test_requires_encoding(self):
-        """TokenChunker rejects the whitespace counter (no encoding)."""
+    def test_rejects_counter_without_encoding_or_spans(self):
+        """A counter exposing neither encoding nor token_spans is rejected."""
         from all2md.chunking.primitives import TokenChunker
 
-        with pytest.raises(ValueError, match="tiktoken-backed"):
-            TokenChunker(max_tokens=10, counter=WS)
+        class _CountOnlyCounter:
+            name = "custom"
+
+            def count(self, text: str) -> int:
+                return len(text.split())
+
+        with pytest.raises(ValueError, match="encoding.*token_spans"):
+            TokenChunker(max_tokens=10, counter=_CountOnlyCounter())
+
+    def test_token_budget_respected(self):
+        """Whitespace token windows never exceed max_tokens."""
+        from all2md.chunking.primitives import TokenChunker
+
+        text = " ".join(f"word{i}" for i in range(100))
+        chunks = TokenChunker(max_tokens=12, overlap=0, counter=WS).chunk(text)
+        assert len(chunks) > 1
+        assert all(c.tokens <= 12 for c in chunks)
+        for c in chunks:
+            assert text[c.position.start : c.position.end] == c.content
+
+    def test_overlap_repeats_context_and_terminates(self):
+        """Overlap repeats trailing tokens and always terminates."""
+        from all2md.chunking.primitives import TokenChunker
+
+        text = " ".join(f"w{i}" for i in range(40))
+        no_overlap = TokenChunker(max_tokens=6, overlap=0, counter=WS).chunk(text)
+        with_overlap = TokenChunker(max_tokens=6, overlap=2, counter=WS).chunk(text)
+        assert len(with_overlap) > len(no_overlap)
+        assert all(c.tokens <= 6 for c in with_overlap)
+        # Overlap >= max_tokens still terminates safely.
+        heavy_overlap = TokenChunker(max_tokens=4, overlap=10, counter=WS).chunk(text)
+        assert heavy_overlap
+        assert all(c.tokens <= 4 for c in heavy_overlap)
+
+    def test_roundtrip_reconstruction_preserves_whitespace(self):
+        """Non-overlapping whitespace token chunks leave no gaps and reconstruct exactly."""
+        from all2md.chunking.primitives import TokenChunker
+
+        text = "   leading  alpha   beta\n\ngamma delta   epsilon  zeta  "
+        chunks = TokenChunker(max_tokens=2, overlap=0, counter=WS).chunk(text)
+        assert len(chunks) >= 3
+        assert chunks[0].position.start == 0
+        assert chunks[-1].position.end == len(text)
+        for before, after in zip(chunks, chunks[1:], strict=False):
+            assert after.position.start == before.position.end
+        assert reconstruct_document(chunks, len(text)) == text
+
+    def test_char_chunker_works_with_whitespace(self):
+        """CharChunker respects the whitespace token budget without tiktoken."""
+        from all2md.chunking.primitives import CharChunker
+
+        text = " ".join(f"word{i}" for i in range(30))
+        chunks = CharChunker(max_tokens=5, overlap=0, counter=WS).chunk(text)
+        assert len(chunks) > 1
+        assert all(c.tokens <= 5 for c in chunks)
+
+
+@pytest.mark.skipif(not tiktoken_available(), reason="tiktoken not installed")
+class TestTokenChunker:
+    """Token-boundary chunking with a real tiktoken encoder."""
 
     def test_token_budget_respected(self):
         """Real token windows never exceed max_tokens."""

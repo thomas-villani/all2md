@@ -760,16 +760,19 @@ budget and can otherwise cut a table mid-row; these flags give you control:
 Tokenizer
 ~~~~~~~~~
 
-Real BPE token counting (and the ``semantic``/``token``/``char`` strategies that
-split *on* token boundaries) uses ``tiktoken``:
+Real BPE token counts, and cuts on real BPE token boundaries for the
+``semantic``/``token``/``char`` strategies, use ``tiktoken``:
 
 .. code-block:: bash
 
-   pip install all2md[chunk]
+   pip install "all2md[chunk]"
 
-Count-only strategies (``sentence``/``word``/``line``/``paragraph``/``section``/
-``heading``/``auto``) fall back to a whitespace approximation when ``tiktoken`` is
-not installed. Force a backend with ``--token-counter {auto,tiktoken,whitespace}``.
+Without ``tiktoken``, every strategy falls back to a whitespace approximation: a
+token is a run of non-whitespace characters, and ``semantic``/``token``/``char``
+cut on word boundaries. ``--max-tokens`` then counts words, not model tokens, so
+leave headroom when a chunk must fit a model's limit. Each chunk records the
+backend that counted it in ``token_counter``. Force a backend with
+``--token-counter {auto,tiktoken,whitespace}``.
 
 JSONL Schema
 ~~~~~~~~~~~~
