@@ -177,8 +177,10 @@ Email Messages (EML)
 
 *Parser:* ``EmlToAstConverter`` (Outlook ``.msg`` files are handled by ``OutlookParser``)
 
-- Flattens email threads, quoted replies, and multipart content into readable Markdown
-- Preserves headers, inline images, and attachments; optional thread-aware formatting
+- Reads a reply chain as a thread: oldest message first, each under a heading with its
+  sender and date, from the HTML body when there is one. See :doc:`guides/email-threads`
+- Keeps headers and lists attachments; ``--eml-collapse-boilerplate`` shows a repeated
+  notice once
 
 EPUB eBooks
 ~~~~~~~~~~~
