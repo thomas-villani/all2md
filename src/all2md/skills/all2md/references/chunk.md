@@ -90,17 +90,17 @@ all2md chunk report.pdf --attachment-mode skip   # skip | alt_text | save | base
 
 ### Tokenizer
 
-Real BPE token counting — and the `semantic`/`token`/`char` strategies that split *on* token boundaries — need `tiktoken`:
+For exact BPE token counting and BPE token-boundary splitting, install `tiktoken`:
 
 ```bash
 pip install all2md[chunk]
 ```
 
-Count-only strategies (`sentence`/`word`/`line`/`paragraph`/`section`/`heading`/`auto`) fall back to a whitespace approximation when `tiktoken` is absent. Force a backend:
+When `tiktoken` is absent, `--token-counter auto` falls back to a whitespace word-boundary approximation for all strategies (including `semantic`, `token`, and `char`). Force a backend:
 
 ```bash
-all2md chunk doc.md --strategy paragraph --token-counter whitespace
-all2md chunk doc.md --strategy semantic  --token-counter tiktoken
+all2md chunk doc.md --strategy semantic --token-counter whitespace
+all2md chunk doc.md --strategy semantic --token-counter tiktoken
 ```
 
 ## JSONL Schema

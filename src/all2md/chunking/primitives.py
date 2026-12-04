@@ -31,6 +31,7 @@ from __future__ import annotations
 import logging
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -75,8 +76,9 @@ class PositionTrackingChunker(ABC):
     overlap : int
         Strategy-specific overlap (units depend on the concrete chunker).
     counter : TokenCounter
-        Backend used to count tokens. Token-boundary chunkers additionally
-        require ``counter.encoding`` (a ``tiktoken`` encoding).
+        Backend used to count tokens. Token-boundary chunkers additionally use
+        ``counter.encoding`` (a ``tiktoken`` encoding) or ``counter.token_spans``
+        (character spans per token).
 
     """
 
@@ -276,25 +278,32 @@ class SentenceChunker(PositionTrackingChunker):
 class TokenChunker(PositionTrackingChunker):
     """Chunk on token boundaries with position tracking.
 
-    Requires ``counter.encoding`` (a ``tiktoken`` encoding) for the
-    ``encode``/``decode`` round-trip.
+    Uses ``counter.encoding`` (a ``tiktoken`` encoding) when present, or falls
+    back to ``counter.token_spans`` (e.g. whitespace word-boundary spans).
     """
 
     def __init__(self, max_tokens: int = 500, overlap: int = 0, *, counter: TokenCounter) -> None:
-        """Require a tiktoken-backed counter and cache its encoding."""
+        """Accept a counter exposing either ``encoding`` or callable ``token_spans``."""
         super().__init__(max_tokens, overlap, counter=counter)
         encoding = getattr(counter, "encoding", None)
-        if encoding is None:
+        token_spans = getattr(counter, "token_spans", None)
+        if encoding is None and not callable(token_spans):
             raise ValueError(
-                "TokenChunker requires a tiktoken-backed token counter; "
-                "use --token-counter tiktoken (pip install all2md[chunk])."
+                "TokenChunker requires a token counter with an 'encoding' or 'token_spans' method; "
+                "use --token-counter tiktoken or --token-counter whitespace."
             )
-        self.encoding = encoding
+        self.encoding: Any = encoding
+        self._token_spans: Callable[[str], list[tuple[int, int]]] | None = (
+            token_spans if callable(token_spans) else None
+        )
 
     def chunk(self, text: str) -> list[TextChunk]:
         """Split ``text`` by token boundaries with sliding overlap."""
         if not text.strip():
             return []
+
+        if self.encoding is None:
+            return self._chunk_by_spans(text)
 
         tokens = self.encoding.encode(text)
         if len(tokens) <= self.max_tokens:
@@ -315,6 +324,28 @@ class TokenChunker(PositionTrackingChunker):
                 if size == 1 or self.count_tokens(text[start_pos:end_pos]) <= self.max_tokens:
                     break
                 size -= 1
+            chunks.append(self._create_chunk(text, start_pos, end_pos, chunk_index))
+            chunk_index += 1
+            if end_pos >= len(text):
+                break
+            i += max(1, size - self.overlap)
+
+        return self._ensure_chunks_within_limit(chunks, text)
+
+    def _chunk_by_spans(self, text: str) -> list[TextChunk]:
+        """Split ``text`` using character spans returned by ``counter.token_spans``."""
+        assert self._token_spans is not None
+        spans = self._token_spans(text)
+        if len(spans) <= self.max_tokens:
+            return [self._create_chunk(text, 0, len(text), 0)]
+
+        chunks: list[TextChunk] = []
+        chunk_index = 0
+        i = 0
+        while i < len(spans):
+            size = min(self.max_tokens, len(spans) - i)
+            start_pos = 0 if i == 0 else spans[i][0]
+            end_pos = spans[i + size][0] if i + size < len(spans) else len(text)
             chunks.append(self._create_chunk(text, start_pos, end_pos, chunk_index))
             chunk_index += 1
             if end_pos >= len(text):

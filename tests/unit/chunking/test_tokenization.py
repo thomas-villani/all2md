@@ -28,6 +28,16 @@ class TestWhitespaceCounter:
         """Whitespace counter exposes no tiktoken encoding."""
         assert WhitespaceCounter().encoding is None
 
+    def test_token_spans_match_counts(self):
+        """token_spans returns (start, end) slices matching each counted token."""
+        counter = WhitespaceCounter()
+        text = "  alpha   beta\ngamma\t "
+        spans = counter.token_spans(text)
+        assert len(spans) == counter.count(text) == 3
+        assert [text[s:e] for s, e in spans] == ["alpha", "beta", "gamma"]
+        assert counter.token_spans("") == []
+        assert counter.token_spans("   \n\t ") == []
+
 
 class TestGetCounter:
     """Backend resolution and fallback rules."""
@@ -36,27 +46,26 @@ class TestGetCounter:
         """Explicit whitespace request returns the approximation."""
         assert isinstance(get_counter("whitespace", strategy="paragraph"), WhitespaceCounter)
 
-    def test_whitespace_rejected_for_token_strategies(self):
-        """Whitespace cannot serve strategies that split on real token boundaries."""
+    def test_whitespace_allowed_for_token_strategies(self):
+        """Whitespace supports semantic, token, and char strategies via word-boundary spans."""
         for strategy in ("semantic", "token", "char"):
-            with pytest.raises(ValueError, match="real token boundaries"):
-                get_counter("whitespace", strategy=strategy)
+            assert isinstance(get_counter("whitespace", strategy=strategy), WhitespaceCounter)
 
-    def test_auto_falls_back_for_count_only(self, monkeypatch):
-        """When tiktoken is unavailable, auto degrades to whitespace for count-only strategies."""
+    def test_auto_falls_back_for_all_strategies_without_tiktoken(self, monkeypatch):
+        """When tiktoken is unavailable, auto degrades to whitespace for all strategies."""
         monkeypatch.setattr("all2md.chunking.tokenization.tiktoken_available", lambda: False)
-        assert isinstance(get_counter("auto", strategy="paragraph"), WhitespaceCounter)
+        for strategy in ("paragraph", "semantic", "token", "char"):
+            assert isinstance(get_counter("auto", strategy=strategy), WhitespaceCounter)
 
-    def test_auto_raises_for_token_strategy_without_tiktoken(self, monkeypatch):
-        """Auto surfaces a DependencyError (not silent degradation) for token strategies."""
-        monkeypatch.setattr("all2md.chunking.tokenization.tiktoken_available", lambda: False)
+    def test_explicit_tiktoken_raises_when_unavailable(self, monkeypatch):
+        """Requesting tiktoken explicitly still surfaces DependencyError when absent."""
 
         def _boom(*_a, **_k):
             raise DependencyError(converter_name="chunk", missing_packages=[("tiktoken", ">=0.7.0")])
 
         monkeypatch.setattr("all2md.chunking.tokenization.TiktokenCounter", _boom)
         with pytest.raises(DependencyError):
-            get_counter("auto", strategy="semantic")
+            get_counter("tiktoken", strategy="semantic")
 
     def test_unknown_backend(self):
         """An unrecognized backend name raises ValueError."""
