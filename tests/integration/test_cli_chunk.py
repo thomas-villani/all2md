@@ -172,14 +172,18 @@ class TestChunkCLI:
         first = json.loads(next(ln for ln in proc.stdout.splitlines() if ln.strip()))
         assert first["document_id"] == "stdin"
 
-    def test_whitespace_token_strategy_rejected(self, sample_file):
-        """A token-boundary strategy with --token-counter whitespace fails cleanly."""
+    @pytest.mark.parametrize("strategy", ["semantic", "token", "char"])
+    def test_whitespace_token_strategy_runs(self, sample_file, strategy):
+        """A token-boundary strategy runs on word boundaries with --token-counter whitespace (#687)."""
         result = _run(
-            [str(sample_file), "--strategy", "token", "--token-counter", "whitespace"],
+            [str(sample_file), "--strategy", strategy, "--token-counter", "whitespace", "--max-tokens", "8"],
             cwd=sample_file.parent,
         )
-        assert result.returncode != 0
-        assert "token" in result.stderr.lower()
+        assert result.returncode == 0, result.stderr
+        records = [json.loads(ln) for ln in result.stdout.splitlines() if ln.strip()]
+        assert records
+        assert all(r["token_counter"] == "whitespace" for r in records)
+        assert all(r["token_count"] <= 8 for r in records)
 
     def test_help(self, sample_file):
         """--help renders and lists the strategy flag."""

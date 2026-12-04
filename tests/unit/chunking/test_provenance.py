@@ -434,6 +434,27 @@ class TestMinTokens:
             assert filtered[i].next_chunk_id == filtered[i + 1].chunk_id
 
 
+class TestTokenBoundaryStrategiesWithoutTiktoken:
+    """semantic, token, and char strategies work without tiktoken via whitespace spans."""
+
+    @pytest.mark.parametrize("strategy", ["semantic", "token", "char"])
+    def test_explicit_whitespace_counter(self, doc, strategy):
+        """Explicit whitespace counter succeeds and enforces max_tokens."""
+        chunks = chunk_ast(doc, strategy=strategy, max_tokens=5, token_counter="whitespace", document_id="d")
+        assert chunks
+        assert all(c.token_counter == "whitespace" for c in chunks)
+        assert all(c.token_count <= 5 for c in chunks)
+
+    @pytest.mark.parametrize("strategy", ["semantic", "token", "char"])
+    def test_auto_falls_back_when_tiktoken_absent(self, doc, strategy, monkeypatch):
+        """Auto counter degrades to whitespace when tiktoken is not installed."""
+        monkeypatch.setattr("all2md.chunking.tokenization.tiktoken_available", lambda: False)
+        chunks = chunk_ast(doc, strategy=strategy, max_tokens=5, token_counter="auto", document_id="d")
+        assert chunks
+        assert all(c.token_counter == "whitespace" for c in chunks)
+        assert all(c.token_count <= 5 for c in chunks)
+
+
 @pytest.mark.skipif(not tiktoken_available(), reason="tiktoken not installed")
 class TestSemanticStrategy:
     """The default tiktoken-backed strategy."""
