@@ -140,7 +140,7 @@ You can also convert directly between non-Markdown formats:
 
 .. code-block:: bash
 
-   # Convert PDF to Word document
+   # Convert PDF to Word document (see the "PDF to an Editable Word Document" guide)
    all2md document.pdf --out document.docx
 
    # Convert PDF to HTML
