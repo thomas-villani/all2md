@@ -30,6 +30,14 @@ What do you want to do?
 
       all2md answer.md --out answer.docx --template-docx house.docx
 
+**Turn a PDF into a Word document you can edit**
+   Headings, tables, footnotes, the page setup and the running header and footer carry over.
+   See :doc:`guides/pdf-to-word`.
+
+   .. code-block:: bash
+
+      all2md contract.pdf --out contract.docx
+
 **Look at a document**
    Open it in a browser with the :doc:`document viewer <viewer>`, or
    :ref:`read it in the terminal <terminal-reading>`.
@@ -106,6 +114,7 @@ About this project
    :caption: Guides
 
    guides/markdown-to-docx
+   guides/pdf-to-word
    viewer
    mcp
    agent_skills
