@@ -46,6 +46,14 @@ What do you want to do?
 
       all2md grep -i "indemnif" contracts/ -r
 
+**Read an email thread in order**
+   A saved email with its quoted replies becomes one message per heading, oldest first. See
+   :doc:`guides/email-threads`.
+
+   .. code-block:: bash
+
+      all2md thread.eml
+
 **Give an AI assistant your documents**
    Install the ``mcp`` extra, then point the server at a folder. :ref:`mcp-clients` shows how
    to connect your client to it. See :doc:`mcp` for everything else.
@@ -102,6 +110,7 @@ About this project
    mcp
    agent_skills
    batch
+   guides/email-threads
    attachments
    lint_guide
    github_action
