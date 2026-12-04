@@ -8,8 +8,8 @@ Legend: 🌱 natural next step · 🚀 ambitious · 🌙 moonshot · ⏸️ park
 
 ## Where we are (2026-12-04)
 
-**v1.20.0, PDF → Word for everyday documents** (2026-12-02), and v1.19.0 (2026-11-06)
-before it:
+**v1.21.0** (2026-12-04) is a small release of fixes on **v1.20.0, PDF → Word for
+everyday documents** (2026-12-02), and v1.19.0 (2026-11-06) before it:
 
 - **PDF → Word is measured on contracts, reports and forms, and worked down that list.**
   `benchmarks/pdfword` builds documents in Word and exports them to PDF, so the source is
@@ -30,13 +30,15 @@ before it:
   A DOCX template gives its styles, not its text (#670). `serve` is removed (#667). The
   documentation opens on what a reader wants to do (#669).
 
-**On `main` since 1.20.0**, from the documentation audit of 2026-12-02 (every page run
-against v1.20.0): an explicit flag overrides a security preset (#773); a renderer's
+**v1.21.0** carries the first fixes from the documentation audit of 2026-12-02 (every
+page run against v1.20.0): an explicit flag overrides a security preset (#773); a renderer's
 `local_files`/`network` options reach the renderer (#774); a named file converts whatever
 its extension (#776); transform parameters are accepted quietly and an unknown transform
 is reported (#777); a lone heading line is read as Markdown (#778); and the pages people
 arrive on are corrected: the upgrade notes for 1.19 and 1.20 (#772), the cheatsheet,
-installation, README, security and troubleshooting (#779–#782).
+installation, README, security and troubleshooting (#779–#782). It also brings a
+change a contributor sent for chunking: the `semantic`, `token` and `char` strategies
+cut on word boundaries when `tiktoken` is absent (#687, #784).
 
 The PMC lane's reference is the 2026-10-15 run (`benchmarks/pmc/reference.json`, oracle
 v4): attainable recall **98.9%**, novel share **0.40%**. The scheduled run of 2026-11-15
@@ -49,23 +51,18 @@ table work stopped on evidence. What remains open on PDF (#442, #456 step 3, #44
 remainder) is Theme 8 Stage 4 layout reconstruction and is carried there.
 
 **Open issues at this date:** #671 (PPTX, ODT and ODP templates should behave as DOCX
-templates do; the behavior for slide decks is undecided), #693 (`all2md read`: select and
-copy text, a resizable outline), #687 (chunking without tiktoken; a contributor's pull
-request, #784, is in review) and #688 (bold headings at the body size; delivered by #692
-and #695, to be closed). Upstream, three pull requests to PyMuPDF are open: #5213 (the
+templates do; the behavior for slide decks is undecided) and #693 (`all2md read`: select and
+copy text, a resizable outline). Upstream, three pull requests to PyMuPDF are open: #5213 (the
 quad-correction cause of the `Table.extract()` regression), #5262 (text hidden by a clip
 path) and #5292 (tables on rotated pages).
 
 ## Next
 
-### Next release (1.21)
+### Next release (1.22)
 
-- **What is on `main`** (above). Two of the fixes change how security options behave, so
-  they should not wait long for a release.
-- **Chunking without tiktoken** (#687, #784): the `semantic`, `token` and `char`
-  strategies cut on word boundaries when `tiktoken` is absent or `--token-counter
-  whitespace` is given.
-- The rest of the documentation audit (below) does not hold the release.
+- **Pages for what 1.19 and 1.20 added** (step 4 of the documentation audit, below).
+- **Images inside a paragraph in PDF, PPTX and ODP output**, the most visible of the
+  defects the audit found and nothing has fixed.
 
 ### Next: measurement and the PDF engine
 
@@ -664,6 +661,9 @@ None blocking.
 
 One line each; `CHANGELOG.md` has the ledger.
 
+- **v1.21.0** (2026-12-04) — the documentation audit's first fixes: a flag overrides a
+  security preset, renderer options reach the renderer, a named file converts whatever
+  its extension; chunking without tiktoken.
 - **v1.20.0** (2026-12-02) — PDF → Word for contracts, reports and forms: headings,
   tables, footnotes, headers and footers, and the page setup; `.eml` reply chains as
   threads; `--math unicode` closer to typeset math.
