@@ -293,8 +293,12 @@ Working with pages
    # Custom page separator (a parser option, shared with ODP and PPTX)
    all2md report.pdf --pdf-page-separator-template "--- Page {page_num} ---"
 
-   # Drop running headers and footers (off by default)
+   # Delete running headers and footers (off by default)
    all2md report.pdf --pdf-auto-trim-headers-footers
+
+A line repeated at the top or bottom of the pages is already moved out of the text, into the
+document metadata, and footnotes become Markdown footnotes. :doc:`guides/pdf-to-word` covers
+both, and the switches that turn them off.
 
 From Python
 -----------
