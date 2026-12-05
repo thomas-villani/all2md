@@ -20,6 +20,8 @@
 [![MCP server](https://img.shields.io/badge/MCP-server-6E56CF)](https://all2md.readthedocs.io/en/latest/mcp.html)
 [![GitHub Action](https://img.shields.io/badge/GitHub_Action-quality_gate-2088FF?logo=githubactions&logoColor=white)](https://all2md.readthedocs.io/en/latest/github_action.html)
 
+all2md is free, MIT-licensed, and runs on your own machine. Its only official homes are this repository, [PyPI](https://pypi.org/project/all2md/), and [Read the Docs](https://all2md.readthedocs.io/). There is no hosted or paid version, and any website offering one is not affiliated with this project.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/thomas-villani/all2md/main/docs/source/_static/read-demo.gif" alt="all2md read showing a Word document in the terminal, with an outline, a table, code and a list of links" width="900" />
 </p>
@@ -345,6 +347,9 @@ See the [installation guide](https://all2md.readthedocs.io/en/latest/installatio
 </details>
 
 ## FAQ
+
+**Is there a hosted or paid version?**
+No. all2md is free and open source, and it converts documents on your own machine, so nothing is uploaded anywhere. The project lives in this repository, on [PyPI](https://pypi.org/project/all2md/), and on [Read the Docs](https://all2md.readthedocs.io/). A website that uses the name and charges for conversion is not run by this project, and you do not need to pay anyone to use all2md.
 
 **How is all2md different from Pandoc?**
 all2md is Python-native and built for programmatic use, LLM pipelines and reading documents in the terminal. Pandoc has more publishing breadth and scholarly features such as citations. They complement each other well.

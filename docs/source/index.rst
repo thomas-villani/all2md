@@ -99,6 +99,10 @@ About this project
 * **PyPI**: https://pypi.org/project/all2md/
 * **Indexes**: :ref:`genindex`, :ref:`modindex`, :ref:`search`
 
+all2md is free and runs on your own machine. The repository, the PyPI project and this
+documentation are its only official homes. There is no hosted or paid version, and any
+website offering one is not affiliated with this project.
+
 .. toctree::
    :hidden:
    :maxdepth: 1
