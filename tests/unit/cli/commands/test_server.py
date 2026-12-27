@@ -261,6 +261,16 @@ class TestRunServerRefuses:
         assert exit_code != 0
         assert "No supported document files found" in capsys.readouterr().err
 
+    def test_bracketed_folder_is_the_scan_root(self, tmp_path, capsys):
+        folder = tmp_path / "reports[1]"
+        folder.mkdir()
+        with patch.object(server_mod, "_scan_directory_for_documents", return_value=[]) as scan:
+            assert run_server(ServeSettings(input=str(folder), no_config=True)) != 0
+
+        assert "No supported document files found" in capsys.readouterr().err
+        assert scan.call_args.args[0] == folder
+        assert scan.call_args.args[2] is None
+
     def test_an_unknown_theme(self, tmp_path, capsys):
         (tmp_path / "test.md").write_text("# Test", encoding="utf-8")
 

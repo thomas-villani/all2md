@@ -17,6 +17,11 @@ Simple Conversion
 The primary entry point is simply ``all2md``. Provide one or more input paths and optional output arguments
 to drive the conversion pipeline.
 
+Quote paths containing brackets to prevent your shell from expanding them. For example,
+``all2md "report[1].docx"`` opens that exact file if it exists, even when ``report1.docx`` is
+beside it. If no file or directory has the given name, all2md expands patterns such as
+``"report[12].docx"`` against the files on disk.
+
 .. code-block:: bash
 
    # Convert any document (output to stdout)
