@@ -15,6 +15,38 @@ from all2md.cli.commands.shared import collect_input_files
 
 @pytest.mark.unit
 class TestNamedFiles:
+    @pytest.mark.parametrize("absolute", [False, True])
+    def test_literal_brackets_take_precedence_over_a_glob(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], absolute: bool
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        source = tmp_path / "report[1].md"
+        source.write_text("# Literal report", encoding="utf-8")
+        (tmp_path / "report1.md").write_text("# Different report", encoding="utf-8")
+
+        assert main([str(source) if absolute else source.name, "--no-config"]) == 0
+        output = capsys.readouterr().out
+        assert "Literal report" in output
+        assert "Different report" not in output
+
+    def test_bracketed_directory_is_scanned(self, tmp_path: Path) -> None:
+        folder = tmp_path / "reports[1]"
+        folder.mkdir()
+        report = folder / "summary.md"
+        report.touch()
+        (folder / ".draft.md").touch()
+
+        assert [item.path_hint for item in collect_input_files([str(folder)])] == [report]
+        assert [item.path_hint for item in collect_input_files([str(folder / "*.md")])] == [report]
+        assert collect_input_files([str(folder / "missing.md")]) == []
+
+    def test_absolute_character_class_glob(self, tmp_path: Path) -> None:
+        for name in ("report1.md", "report2.md", "report3.md"):
+            (tmp_path / name).touch()
+
+        files = collect_input_files([str(tmp_path / "report[12].md")])
+        assert [item.path_hint for item in files] == [tmp_path / "report1.md", tmp_path / "report2.md"]
+
     @pytest.mark.parametrize(
         ("name", "compress"),
         [("data.csv.gz", gzip.compress), ("data.csv.bz2", bz2.compress), ("data.csv.xz", lzma.compress)],

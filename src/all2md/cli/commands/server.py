@@ -514,7 +514,8 @@ def run_server(settings: ServeSettings) -> int:  # noqa: C901
     # A glob is served as a directory listing restricted to matching files, so
     # live rescans continue to pick up newly added matches.
     serve_pattern: str | None = None
-    if any(char in settings.input for char in "*?["):
+    input_path = Path(settings.input)
+    if any(char in settings.input for char in "*?[") and not input_path.exists():
         input_path, serve_pattern, glob_recursive = split_glob_pattern(settings.input)
         if not input_path.is_dir():
             print(f"Error: No directory to serve for pattern: {settings.input}", file=sys.stderr)
@@ -523,11 +524,9 @@ def run_server(settings: ServeSettings) -> int:  # noqa: C901
             settings.recursive = True
         # Show the filtered listing, not a hand-authored index in the directory.
         settings.index_page = False
-    else:
-        input_path = Path(settings.input)
-        if not input_path.is_dir():
-            print(f"Error: Not a folder: {settings.input}", file=sys.stderr)
-            return EXIT_FILE_ERROR
+    elif not input_path.is_dir():
+        print(f"Error: Not a folder: {settings.input}", file=sys.stderr)
+        return EXIT_FILE_ERROR
 
     # Select theme template (built-in name, .html/.css path, or [themes] config name).
     theme_config = {} if settings.no_config else load_config_with_priority(explicit_path=settings.config)

@@ -95,8 +95,8 @@ def conversion_cache_from_args(parsed: "argparse.Namespace") -> Any:
 def split_glob_pattern(raw: str) -> tuple[Path, str, bool]:
     """Split a glob pattern into ``(anchor_dir, name_pattern, recursive)``.
 
-    The anchor is the longest leading run of path components that contain no
-    glob metacharacters; it is the concrete directory the pattern is rooted in.
+    The anchor is the directory before the first wildcard. Existing directory
+    names are taken literally even when they contain brackets.
     ``name_pattern`` is the trailing filename component (an ``fnmatch`` pattern),
     and ``recursive`` is ``True`` when the pattern contains a ``**`` segment.
 
@@ -107,21 +107,17 @@ def split_glob_pattern(raw: str) -> tuple[Path, str, bool]:
     ``*.docx``            -> ``(Path('.'), '*.docx', False)``
 
     """
-    parts = Path(raw).parts
-    anchor_parts: list[str] = []
-    remainder: list[str] = []
-    hit_wildcard = False
-    for part in parts:
-        if not hit_wildcard and not any(char in part for char in _GLOB_CHARS):
-            anchor_parts.append(part)
-        else:
-            hit_wildcard = True
-            remainder.append(part)
+    path = Path(raw)
+    anchor = Path(".")
+    for part in path.parent.parts:
+        candidate = anchor / part
+        if any(char in part for char in _GLOB_CHARS) and not candidate.is_dir():
+            break
+        anchor = candidate
 
-    anchor = Path(*anchor_parts) if anchor_parts else Path(".")
-    name_pattern = Path(raw).name or "*"
-    recursive = "**" in remainder
-    return anchor, name_pattern, recursive
+    # Always leave the filename in the pattern, even for a missing file in
+    # an existing directory like reports[1]/missing.md.
+    return anchor, path.name or "*", "**" in path.relative_to(anchor).parts
 
 
 def has_hidden_component(path: Path, root: Path) -> bool:
@@ -234,24 +230,22 @@ def _handle_local_path_input(
     input_path = Path(raw_argument)
     matched_paths: list[Path] = []
 
-    # Handle glob patterns
-    if any(char in raw_argument for char in _GLOB_CHARS):
-        anchor, _, _ = split_glob_pattern(raw_argument)
-        hidden_root = Path.cwd() / anchor
-        for match in Path.cwd().glob(raw_argument):
-            if include_hidden or not has_hidden_component(match, hidden_root):
-                matched_paths.append(match)
-    # Handle single file
-    elif input_path.is_file():
+    # A literal name such as report[1].md takes precedence over a matching report1.md.
+    if input_path.is_file():
         if not filter_named_files:
             return [input_path]
         matched_paths.append(input_path)
-    # Handle directory
     elif input_path.is_dir():
         iterator = input_path.rglob("*") if recursive else input_path.iterdir()
         for child in iterator:
             if child.is_file() and (include_hidden or not has_hidden_component(child, input_path)):
                 matched_paths.append(child)
+    elif any(char in raw_argument for char in _GLOB_CHARS):
+        anchor, _, _ = split_glob_pattern(raw_argument)
+        root = Path.cwd() / anchor
+        for match in root.glob(str(input_path.relative_to(anchor))):
+            if include_hidden or not has_hidden_component(match, root):
+                matched_paths.append(match)
     else:
         logging.warning(f"Path does not exist: {input_path}")
         return []
